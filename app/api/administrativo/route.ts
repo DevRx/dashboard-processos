@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth"
 import { supabase } from "@/lib/supabase/server"
 import { decifrar } from "@/lib/seguranca/cofre"
 import { idsDoEscritorio } from "@/lib/escritorio"
+import { faltaColunaDataPericia } from "@/lib/domain/processo"
 
 /**
  * Fila administrativa: um item por requerimento em curso no INSS.
@@ -44,8 +45,30 @@ type ProcessoBruto = {
   esfera: string | null
   status: string
   situacao_pericia: string | null
+  /** Ausente enquanto a migration 20261211210000_data_pericia não roda. */
+  data_pericia?: string | null
   protocolo_inss: string | null
   data_entrada: string | null
+}
+
+const COLUNAS_PROCESSO =
+  "id, cliente_id, beneficio, esfera, status, situacao_pericia, protocolo_inss, data_entrada"
+
+/**
+ * Os processos do escritório, com a data da perícia quando o banco já
+ * a tem. Sem a coluna, o PostgREST recusa o `select` inteiro — e a fila
+ * toda sumiria por causa de um campo novo. Então se pergunta de novo
+ * sem ela: a tela mostra tudo, só sem as datas de perícia.
+ */
+async function lerProcessos(escritorio: string[]) {
+  const comData = await supabase
+    .from("processos")
+    .select(`${COLUNAS_PROCESSO}, data_pericia`)
+    .in("user_id", escritorio)
+
+  if (!faltaColunaDataPericia(comData.error)) return comData
+
+  return supabase.from("processos").select(COLUNAS_PROCESSO).in("user_id", escritorio)
 }
 
 function fichaDoCliente(c: ClienteBruto, comSenha: boolean) {
@@ -69,18 +92,14 @@ export async function GET() {
       return NextResponse.json({ error: "Não autorizado" }, { status: 401 })
     }
 
+    const escritorio = await idsDoEscritorio()
     const [clientesRes, processosRes] = await Promise.all([
       supabase
         .from("clientes")
         .select("id, nome, cpf, created_at, observacoes, senha_meu_inss, beneficio")
-        .in("user_id", await idsDoEscritorio())
+        .in("user_id", escritorio)
         .order("nome"),
-      supabase
-        .from("processos")
-        .select(
-          "id, cliente_id, beneficio, esfera, status, situacao_pericia, protocolo_inss, data_entrada"
-        )
-        .in("user_id", await idsDoEscritorio()),
+      lerProcessos(escritorio),
     ])
 
     if (clientesRes.error || processosRes.error) {
@@ -119,7 +138,9 @@ export async function GET() {
           beneficio: p.beneficio,
           status: p.status,
           situacaoPericia: p.situacao_pericia,
+          dataPericia: p.data_pericia ?? null,
           protocoloInss: p.protocolo_inss,
+          // A data do protocolo: o dia em que o caso passou para cá.
           dataEntrada: p.data_entrada,
           cliente: fichaDoCliente(ficha, comSenha),
         },
@@ -138,6 +159,7 @@ export async function GET() {
         beneficio: c.beneficio?.trim() ?? "",
         status: null,
         situacaoPericia: null,
+        dataPericia: null,
         protocoloInss: null,
         dataEntrada: null,
         cliente: fichaDoCliente(c, comSenha),

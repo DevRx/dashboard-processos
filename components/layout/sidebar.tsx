@@ -10,7 +10,6 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
 import {
-  Baby,
   LayoutDashboard,
   LayoutGrid,
   ShieldCheck,
@@ -22,7 +21,6 @@ import {
   Gavel,
   Landmark,
   MapPin,
-  Radar,
   RefreshCw,
   Sparkles,
   Settings,
@@ -95,8 +93,11 @@ const menuGroups: MenuGroup[] = [
         href: "/processos",
         filhos: [
           { name: "Administrativo", icon: Landmark, href: "/inss" },
-          { name: "Varredura INSS", icon: Radar, href: "/inss/varredura" },
-          { name: "Salário-maternidade", icon: Baby, href: "/inss/maternidade" },
+          // Varredura INSS (/inss/varredura) e Salário-maternidade
+          // (/inss/maternidade) saíram do menu em 11/12/2026: não eram
+          // usadas no dia a dia e atrapalhavam o caminho até o
+          // Judicial. As telas continuam de pé e abrem por URL — foi
+          // decisão de navegação, não de apagar trabalho feito.
           { name: "Judicial", icon: Gavel, href: "/judicial" },
         ],
       },

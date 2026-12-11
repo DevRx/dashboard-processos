@@ -8,32 +8,37 @@ import { cn } from "@/lib/utils"
 import {
   CATEGORIA_LABEL,
   categorizarBeneficio,
+  precisaClassificar,
 } from "@/lib/domain/beneficio"
-import type { SituacaoPericia } from "@/lib/domain/processo"
 
+import { DataPericiaBpc } from "./data-pericia"
 import { EtiquetaPericia } from "./etiqueta-pericia"
 import { FichaClienteAdministrativa } from "./ficha-cliente"
-import { formatarCpf, formatarData, type ItemFila } from "./tipos"
+import {
+  formatarCpf,
+  formatarData,
+  type GravarPericia,
+  type ItemFila,
+  type PatchPericia,
+} from "./tipos"
 
 export type AcoesFila = {
   onSalvarFicha: (
     clienteId: string,
     patch: { observacoes?: string; senhaMeuInss?: string }
   ) => Promise<void>
-  onTrocarPericia: (processoId: string, situacao: SituacaoPericia) => Promise<void>
+  onGravarPericia: (item: ItemFila, patch: PatchPericia) => Promise<string | null>
 }
 
 function LinhaCliente({
   item,
-  destacarPericia,
   mostrarCategoria,
   aberto,
   onAlternar,
   onSalvarFicha,
-  onTrocarPericia,
+  onGravarPericia,
 }: {
   item: ItemFila
-  destacarPericia: boolean
   mostrarCategoria: boolean
   aberto: boolean
   onAlternar: () => void
@@ -41,16 +46,21 @@ function LinhaCliente({
     observacoes?: string
     senhaMeuInss?: string
   }) => Promise<void>
-  onTrocarPericia: (situacao: SituacaoPericia) => Promise<void>
+  onGravarPericia: GravarPericia
 }) {
   const cpf = formatarCpf(item.cliente.cpf)
-  const entrada = formatarData(item.dataEntrada)
+  const protocolado = formatarData(item.dataEntrada)
+  // A família decide o que vai à direita da linha: a etiqueta no
+  // auxílio-doença, a data da perícia no BPC, o status nas demais.
+  const categoria = precisaClassificar(item.beneficio)
+    ? null
+    : categorizarBeneficio(item.beneficio)
 
   const detalhe = [
-    mostrarCategoria ? CATEGORIA_LABEL[categorizarBeneficio(item.beneficio)] : null,
+    mostrarCategoria && categoria ? CATEGORIA_LABEL[categoria] : null,
     item.beneficio,
     item.protocoloInss ? `protocolo ${item.protocoloInss}` : null,
-    entrada ? `entrada ${entrada}` : null,
+    protocolado ? `protocolado em ${protocolado}` : null,
     item.processoId ? null : "sem requerimento aberto",
   ]
     .filter(Boolean)
@@ -63,7 +73,7 @@ function LinhaCliente({
         // da linha e seria recortado por ele. E a linha cujo menu está
         // aberto sobe de camada — senão as etiquetas das linhas
         // seguintes, empatadas no mesmo nível, pintam por cima dele.
-        "relative rounded-lg bg-card shadow-card transition-shadow has-[[aria-haspopup=menu][aria-expanded=true]]:z-30",
+        "relative rounded-lg bg-card shadow-card transition-shadow has-[[aria-haspopup][aria-expanded=true]]:z-30",
         aberto && "shadow-sm ring-foreground/20"
       )}
     >
@@ -94,14 +104,19 @@ function LinhaCliente({
           </p>
         </div>
 
-        {destacarPericia ? (
+        {categoria === "AUXILIO_DOENCA" ? (
           <div className="relative z-10">
             <EtiquetaPericia
               valor={item.situacaoPericia}
               status={item.status}
-              editavel={Boolean(item.processoId)}
-              onTrocar={onTrocarPericia}
+              dataPericia={item.dataPericia}
+              onGravar={onGravarPericia}
+              alinhar="direita"
             />
+          </div>
+        ) : categoria === "BPC_DEFICIENTE" ? (
+          <div className="relative z-10">
+            <DataPericiaBpc data={item.dataPericia} onGravar={onGravarPericia} alinhar="direita" />
           </div>
         ) : item.status ? (
           <StatusBadge
@@ -143,13 +158,11 @@ function LinhaCliente({
  */
 export function ListaClientes({
   itens,
-  destacarPericia = false,
   mostrarCategoria = false,
   onSalvarFicha,
-  onTrocarPericia,
+  onGravarPericia,
 }: {
   itens: ItemFila[]
-  destacarPericia?: boolean
   mostrarCategoria?: boolean
 } & AcoesFila) {
   const [aberto, setAberto] = useState<string | null>(null)
@@ -160,16 +173,11 @@ export function ListaClientes({
         <LinhaCliente
           key={item.id}
           item={item}
-          destacarPericia={destacarPericia}
           mostrarCategoria={mostrarCategoria}
           aberto={aberto === item.id}
           onAlternar={() => setAberto((a) => (a === item.id ? null : item.id))}
           onSalvarFicha={(patch) => onSalvarFicha(item.cliente.id, patch)}
-          onTrocarPericia={(situacao) =>
-            item.processoId
-              ? onTrocarPericia(item.processoId, situacao)
-              : Promise.resolve()
-          }
+          onGravarPericia={(patch) => onGravarPericia(item, patch)}
         />
       ))}
     </div>

@@ -2,27 +2,52 @@ import { z } from "zod"
 import { EsferaProcessoEnum, ProcessoStatusEnum } from "./enums"
 
 /**
+ * Campo de texto opcional que, vindo vazio, precisa virar `null` — não
+ * `""`.
+ *
+ * O formulário manda `""` para todo campo que a pessoa não preencheu,
+ * e o insert repassa isso ao Postgres. Numa coluna `text` passa; em
+ * `date` e `uuid` o banco recusa ("invalid input syntax for type
+ * date"), e o caso não é salvo. Era por isso que abrir um processo
+ * sem prazo dava erro genérico de servidor.
+ *
+ * O conserto fica aqui, e não na rota, porque é a borda onde o dado
+ * entra: vale para o POST e para qualquer rota que valide com este
+ * schema, sem depender de cada uma lembrar de limpar.
+ */
+const textoOpcional = z
+  .string()
+  .optional()
+  .transform((v) => {
+    const limpo = v?.trim()
+    return limpo ? limpo : null
+  })
+
+/**
  * O padrão é `ADMINISTRATIVO` porque é onde o caso nasce: requerimento
  * no INSS, identificado por protocolo. Número CNJ, tribunal e vara só
- * passam a existir se houver ação judicial depois do indeferimento.
+ * passam a existir se houver ação judicial depois do indeferimento —
+ * e desde 11/12/2026 não se pedem no formulário: chegam do DJEN junto
+ * com a primeira intimação. Os campos seguem aqui porque é o DJEN e a
+ * importação que os preenchem.
  */
 export const ProcessoSchema = z.object({
   clienteId: z.string().min(1, "Cliente é obrigatório"),
   beneficio: z.string().min(1, "Benefício é obrigatório"),
   esfera: EsferaProcessoEnum.default("ADMINISTRATIVO"),
-  numero: z.string().optional(),
-  protocoloInss: z.string().optional(),
-  numeroBeneficio: z.string().optional(),
+  numero: textoOpcional,
+  protocoloInss: textoOpcional,
+  numeroBeneficio: textoOpcional,
   status: ProcessoStatusEnum.default("EM_ANALISE"),
-  responsavelId: z.string().optional(),
-  dataEntrada: z.string().optional(),
-  dataConclusao: z.string().optional(),
-  prazo: z.string().optional(),
+  responsavelId: textoOpcional,
+  dataEntrada: textoOpcional,
+  dataConclusao: textoOpcional,
+  prazo: textoOpcional,
   valorCausa: z.number().optional(),
-  tribunal: z.string().optional(),
-  vara: z.string().optional(),
-  comarca: z.string().optional(),
-  observacoes: z.string().optional(),
+  tribunal: textoOpcional,
+  vara: textoOpcional,
+  comarca: textoOpcional,
+  observacoes: textoOpcional,
 })
 
 /**

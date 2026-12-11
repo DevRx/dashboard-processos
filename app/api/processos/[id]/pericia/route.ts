@@ -1,18 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
-import { z } from "zod"
 import { getCurrentUser } from "@/lib/auth"
-import { supabase } from "@/lib/supabase/server"
-import { SITUACOES_PERICIA } from "@/lib/domain/processo"
-import { idsDoEscritorio } from "@/lib/escritorio"
+import { PericiaSchema, gravarPericia } from "@/lib/processos/pericia"
 
 /**
- * Etiqueta de perícia do auxílio por incapacidade, trocada direto na
- * fila. `null` tira a etiqueta.
+ * Perícia de um processo, trocada direto na fila do Administrativo:
+ * a etiqueta do auxílio-doença e/ou a data da perícia (auxílio-doença
+ * e BPC do deficiente). `situacaoPericia: null` tira a etiqueta.
  */
-const PericiaSchema = z.object({
-  situacaoPericia: z.enum(SITUACOES_PERICIA).nullable(),
-})
-
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -24,33 +18,20 @@ export async function PATCH(
     }
 
     const { id } = await params
-    const parsed = PericiaSchema.safeParse(await request.json())
+    const parsed = PericiaSchema.safeParse(await request.json().catch(() => null))
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Situação de perícia inválida" },
+        { error: parsed.error.issues[0]?.message ?? "Perícia inválida" },
         { status: 400 }
       )
     }
 
-    const { data: processo, error } = await supabase
-      .from("processos")
-      .update({ situacao_pericia: parsed.data.situacaoPericia })
-      .eq("id", id)
-      .in("user_id", await idsDoEscritorio())
-      .select("id, situacao_pericia")
-      .maybeSingle()
-
-    if (error || !processo) {
-      console.error("Update perícia error:", error?.message)
-      return NextResponse.json(
-        { error: "Processo não encontrado" },
-        { status: 404 }
-      )
-    }
+    const r = await gravarPericia(id, parsed.data)
+    if (!r.ok) return NextResponse.json({ error: r.erro }, { status: r.status })
 
     return NextResponse.json(
-      { situacaoPericia: processo.situacao_pericia },
+      { processoId: r.processoId, situacaoPericia: r.situacaoPericia, dataPericia: r.dataPericia },
       { status: 200 }
     )
   } catch (error) {

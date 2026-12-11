@@ -101,3 +101,59 @@ export function linkDoDriveNoTexto(texto?: string | null): string | null {
   const achados = (texto ?? "").match(/https:\/\/(?:drive|docs)\.google\.com\/[^\s)>\]"']+/g) ?? []
   return achados.find(ehLinkDoDrive) ?? null
 }
+
+// ── CPF e senha que já vinham no texto da tarefa ──────────
+//
+// Enquanto o Claude não grava a Tese de cada caso, o CPF e a senha do
+// INSS estão no texto que veio do TickTick, numa linha "CPF: …" e outra
+// "SENHA: …" (é assim em quase todas: 137 e 143 das tarefas abertas em
+// 11/12/2026). O Zeca pediu que subam para a Tese, onde há o copiar, e
+// saiam dos relatos (11/12/2026). Só se lê linha inteira com rótulo:
+// "o número do CPF ficou no RG" ou "senha alterada" não viram dado.
+
+/** "CPF: 123.456.789-09", "- CPF 12345678909". */
+const LINHA_CPF = /^[^\p{L}\p{N}]{0,3}cpf\s*[:=–-]?\s*(\d{3}\.?\d{3}\.?\d{3}-?\d{2})\s*[.;,]?\s*$/iu
+/** "SENHA: Abc12345@", "Senha do Meu INSS - Abc12345@", "senha gov.br: …". */
+const LINHA_SENHA =
+  /^[^\p{L}\p{N}]{0,3}senha(?:\s+(?:d[oa]\s+)?(?:meu\s+)?(?:inss|gov(?:\.br)?))?\s*[:=–-]\s*(\S{4,})\s*$/iu
+
+export type DadosDoTexto = {
+  cpf: string | null
+  senhaInss: string | null
+  /** O texto sem as linhas que subiram para a Tese. */
+  relatos: string
+}
+
+/**
+ * Tira do texto da tarefa a primeira linha de CPF e a primeira de senha.
+ * Se a Tese já tem um valor diferente para o campo, a linha fica nos
+ * relatos: o que o Claude gravou vale, e o texto não some sem aviso.
+ */
+export function dadosDoTexto(
+  texto: string,
+  naTese?: { cpf?: string | null; senhaInss?: string | null } | null
+): DadosDoTexto {
+  let cpf: string | null = null
+  let senhaInss: string | null = null
+  const ficam: string[] = []
+
+  for (const linha of texto.split("\n")) {
+    if (!cpf) {
+      const achado = cpfDigitos(LINHA_CPF.exec(linha)?.[1])
+      if (achado) {
+        cpf = achado
+        if (!naTese?.cpf || naTese.cpf === achado) continue
+      }
+    }
+    if (!senhaInss) {
+      const achada = LINHA_SENHA.exec(linha)?.[1] ?? null
+      if (achada && /[\p{L}\p{N}]/u.test(achada)) {
+        senhaInss = achada
+        if (!naTese?.senhaInss || naTese.senhaInss === achada) continue
+      }
+    }
+    ficam.push(linha)
+  }
+
+  return { cpf, senhaInss, relatos: ficam.join("\n").replace(/\n{3,}/g, "\n\n").trim() }
+}

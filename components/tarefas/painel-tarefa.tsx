@@ -1,14 +1,21 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useId, useState } from "react"
 import {
   ArrowUpLeft,
+  Check,
+  CheckCircle2,
   CircleHelp,
+  Copy,
+  ExternalLink,
+  Eye,
+  EyeOff,
   Folder,
   Loader2,
-  MessageSquareQuote,
+  Lock,
+  Pencil,
   Send,
-  SignpostBig,
+  Trash2,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -21,62 +28,56 @@ import {
 } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import { DESTAQUE } from "@/components/ui/alerta"
+import { formatarCPF, formatarData } from "@/lib/formatar"
 import {
-  EVENTO_VERBO,
-  type EventoTarefa,
-  type TipoEventoTarefa,
+  RESULTADO_ANALISE_LABEL,
+  analiseDaTarefa,
+  semAnalise,
+  type AcaoHistorico,
+  type Analise,
+  type TeseDoCaso,
 } from "@/lib/domain/tarefa"
 
 /**
- * A tarefa aberta, com o histórico ao lado.
+ * A tarefa aberta (redesenhada em 11/12/2026, pedido do Zeca).
  *
- * Duas abas e não uma tela só: o que está em aberto e o que já
- * aconteceu são leituras diferentes. Quem abre a tarefa para trabalhar
- * quer a pergunta pendente no alto; quem abre para entender por que o
- * caso demorou quer a linha do tempo, e cada uma atrapalha a outra
- * quando dividem o mesmo espaço.
+ * Em cima, a Tese do Caso: a parte pétrea — nome, nascimento, CPF,
+ * senha do INSS, a tese e a análise. Só o Claude escreve; aqui ninguém
+ * edita. Embaixo, duas abas:
  *
- * O histórico de uma tarefa comum inclui os eventos das dúvidas que
- * saíram dela. É o que faz o clone ficar integrado à principal: a
- * pergunta não some num cartão à parte do quadro.
+ *  - Sobre o caso: o link do Drive, os relatos do cliente (o texto da
+ *    tarefa, como vinha do TickTick) e os comentários da equipe. O
+ *    comentário substitui a dúvida: é da própria tarefa, não abre
+ *    subtarefa, e quem escreveu pode editar ou excluir.
+ *  - Histórico: tudo o que mudou, quem mudou e quando, até a tarefa
+ *    acabar — é a mesma conta do relatório de quem fez mais na semana.
+ *
+ * A tarefa que já é uma dúvida (das antigas) continua abrindo com o
+ * "Responder", para quem precisa fechá-la.
  */
 
-type Duvida = {
+type Comentario = {
   id: string
-  titulo: string
-  status: string
-  resposta: string | null
-  respondidaEm: string | null
+  texto: string
   criadoEm: string
-  responsavel: { id: string; name: string } | null
+  editadoEm: string | null
+  autor: { id: string; name: string } | null
 }
 
-type Historico = {
-  eventos: EventoTarefa[]
-  duvidas: Duvida[]
+type Painel = {
+  eu: string
+  tese: TeseDoCaso | null
+  linkDrive: string | null
+  linkDriveGravado: boolean
+  comentarios: Comentario[]
+  acoes: (AcaoHistorico & { autor: string; daDuvida?: string })[]
+  duvidasAbertas: {
+    id: string
+    titulo: string
+    criadoEm: string
+    responsavel: { id: string; name: string } | null
+  }[]
   tarefaPai: { id: string; titulo: string } | null
-}
-
-const STATUS_LABEL: Record<string, string> = {
-  PENDENTE: "Pendente",
-  EM_ANDAMENTO: "Em andamento",
-  CONCLUIDA: "Concluída",
-  CANCELADA: "Cancelada",
-}
-
-const ICONE_EVENTO: Record<TipoEventoTarefa, typeof CircleHelp> = {
-  DUVIDA_ABERTA: CircleHelp,
-  DUVIDA_RESPONDIDA: MessageSquareQuote,
-  STATUS_ALTERADO: SignpostBig,
-}
-
-const TOM_EVENTO: Record<TipoEventoTarefa, string> = {
-  DUVIDA_ABERTA:
-    "bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-950/50 dark:text-violet-300 dark:ring-violet-900",
-  DUVIDA_RESPONDIDA:
-    "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-900",
-  STATUS_ALTERADO:
-    "bg-muted text-muted-foreground ring-foreground/10",
 }
 
 function quando(iso: string) {
@@ -87,22 +88,44 @@ function quando(iso: string) {
   })}`
 }
 
+function idade(nascimento: string) {
+  const [a, m, d] = nascimento.split("-").map(Number)
+  const hoje = new Date()
+  let anos = hoje.getFullYear() - a
+  if (hoje.getMonth() + 1 < m || (hoje.getMonth() + 1 === m && hoje.getDate() < d)) anos--
+  return anos
+}
+
+async function enviar(url: string, method: string, corpo?: unknown) {
+  const r = await fetch(url, {
+    method,
+    headers: corpo ? { "Content-Type": "application/json" } : undefined,
+    body: corpo ? JSON.stringify(corpo) : undefined,
+  })
+  const json = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(json.error ?? "Não foi possível salvar. Tente de novo.")
+  return json
+}
+
 function Aba({
   ativa,
   onClick,
   children,
   contagem,
+  controla,
 }: {
   ativa: boolean
   onClick: () => void
   children: React.ReactNode
   contagem?: number
+  controla: string
 }) {
   return (
     <button
       type="button"
       role="tab"
       aria-selected={ativa}
+      aria-controls={controla}
       onClick={onClick}
       className={cn(
         "-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-[13px] font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
@@ -121,57 +144,371 @@ function Aba({
   )
 }
 
-/** Abrir uma dúvida: uma linha de texto e pronto. */
-function AbrirDuvida({
-  onAbrir,
+// ── Tese do Caso ──────────────────────────────────────────
+
+function Senha({ senha }: { senha: string }) {
+  const [visivel, setVisivel] = useState(false)
+  const [copiada, setCopiada] = useState(false)
+
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(senha)
+      setCopiada(true)
+      setTimeout(() => setCopiada(false), 2000)
+    } catch {
+      setVisivel(true)
+    }
+  }
+
+  return (
+    <span className="flex items-center gap-1">
+      <span className="font-medium tabular-nums">{visivel ? senha : "••••••••"}</span>
+      <button
+        type="button"
+        onClick={() => setVisivel((v) => !v)}
+        aria-label={visivel ? "Esconder a senha" : "Mostrar a senha"}
+        title={visivel ? "Esconder" : "Mostrar"}
+        className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        {visivel ? <EyeOff size={14} /> : <Eye size={14} />}
+      </button>
+      <button
+        type="button"
+        onClick={copiar}
+        aria-label="Copiar a senha"
+        title="Copiar"
+        className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        {copiada ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
+      </button>
+      <span aria-live="polite" className="text-xs text-emerald-700 dark:text-emerald-400">
+        {copiada ? "Copiada" : ""}
+      </span>
+    </span>
+  )
+}
+
+function Dado({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-muted-foreground">{rotulo}</dt>
+      <dd className="mt-0.5 min-h-7 text-[13px] leading-7 break-words">{children}</dd>
+    </div>
+  )
+}
+
+function TeseDoCasoBloco({
+  tese,
+  analise,
+  carregando,
 }: {
-  onAbrir: (pergunta: string) => Promise<void>
+  tese: TeseDoCaso | null
+  analise: Analise | null
+  carregando: boolean
 }) {
-  const [pergunta, setPergunta] = useState("")
-  const [enviando, setEnviando] = useState(false)
+  const falta = <span className="text-muted-foreground">—</span>
+  const vazia = !tese && !analise
+
+  return (
+    <section
+      aria-labelledby="tese-do-caso"
+      className="rounded-lg border-l-[3px] border-foreground/70 bg-muted/40 px-3.5 py-3 ring-1 ring-foreground/[0.06]"
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 id="tese-do-caso" className="flex items-center gap-1.5 text-sm font-bold">
+          <Lock size={13} aria-hidden className="shrink-0 text-muted-foreground" />
+          Tese do Caso
+        </h3>
+        <p className="text-xs text-muted-foreground">Só o Claude escreve aqui</p>
+      </div>
+
+      {carregando && vazia ? (
+        <p className="py-3 text-center text-muted-foreground">
+          <Loader2 size={14} className="mx-auto animate-spin" aria-label="Carregando" />
+        </p>
+      ) : (
+        <>
+          <dl className="mt-2.5 grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
+            <Dado rotulo="Nome">{tese?.nome ?? falta}</Dado>
+            <Dado rotulo="Data de nascimento">
+              {tese?.dataNascimento ? (
+                <>
+                  {formatarData(tese.dataNascimento)}
+                  <span className="text-muted-foreground"> ({idade(tese.dataNascimento)} anos)</span>
+                </>
+              ) : (
+                falta
+              )}
+            </Dado>
+            <Dado rotulo="CPF">{tese?.cpf ? <span className="tabular-nums">{formatarCPF(tese.cpf)}</span> : falta}</Dado>
+            <Dado rotulo="Senha do INSS">{tese?.senhaInss ? <Senha senha={tese.senhaInss} /> : falta}</Dado>
+          </dl>
+
+          {tese?.tese ? (
+            <div className="mt-3 border-t border-foreground/[0.08] pt-2.5">
+              <p className="text-xs text-muted-foreground">A tese</p>
+              <p className="mt-1 text-[13px] leading-relaxed whitespace-pre-wrap">{tese.tese}</p>
+            </div>
+          ) : null}
+
+          {analise ? (
+            <div className="mt-3 border-t border-foreground/[0.08] pt-2.5">
+              <p className="text-xs text-muted-foreground">
+                Análise de {formatarData(analise.data)}:{" "}
+                <span className="font-semibold text-foreground">caso {RESULTADO_ANALISE_LABEL[analise.resultado]}</span>
+              </p>
+              <p className="mt-1 text-[13px] leading-relaxed whitespace-pre-wrap">{analise.parecer}</p>
+            </div>
+          ) : null}
+
+          {vazia ? (
+            <p className="mt-2 text-xs text-muted-foreground">
+              O Claude ainda não escreveu a tese deste caso. Ele preenche quando analisa os documentos no Drive.
+            </p>
+          ) : null}
+        </>
+      )}
+    </section>
+  )
+}
+
+// ── Sobre o caso ──────────────────────────────────────────
+
+function LinkDoDrive({
+  link,
+  gravado,
+  onSalvar,
+}: {
+  link: string | null
+  gravado: boolean
+  onSalvar: (link: string) => Promise<void>
+}) {
+  const [editando, setEditando] = useState(false)
+  const [valor, setValor] = useState(link ?? "")
+  const [salvando, setSalvando] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  const campo = useId()
+
+  async function salvar() {
+    setSalvando(true)
+    setErro(null)
+    try {
+      await onSalvar(valor.trim())
+      setEditando(false)
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Não foi possível salvar o link.")
+    } finally {
+      setSalvando(false)
+    }
+  }
+
+  if (!editando && link) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <a
+          href={link}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-muted px-3 text-[13px] font-semibold outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          <Folder size={14} aria-hidden />
+          Abrir a pasta no Drive
+          <ExternalLink size={12} aria-hidden className="text-muted-foreground" />
+        </a>
+        <button
+          type="button"
+          onClick={() => setEditando(true)}
+          className="h-8 rounded-lg px-2 text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          Trocar o link
+        </button>
+        {!gravado ? (
+          <span className="text-xs text-muted-foreground">achado no texto da tarefa</span>
+        ) : null}
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      <label htmlFor={campo} className="text-xs text-muted-foreground">
+        Link da pasta do cliente no Drive
+      </label>
+      <div className="mt-1 flex flex-wrap items-center gap-2">
+        <input
+          id={campo}
+          type="url"
+          inputMode="url"
+          value={valor}
+          onChange={(e) => setValor(e.target.value)}
+          placeholder="https://drive.google.com/…"
+          className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-card px-3 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        />
+        <Button size="sm" onClick={salvar} disabled={salvando || (!valor.trim() && !link)}>
+          {salvando ? <Loader2 size={13} className="animate-spin" /> : null}
+          Salvar link
+        </Button>
+        {link ? (
+          <Button size="sm" variant="ghost" onClick={() => setEditando(false)}>
+            Cancelar
+          </Button>
+        ) : null}
+      </div>
+      {erro ? <p className="mt-1 text-xs text-destructive">{erro}</p> : null}
+    </div>
+  )
+}
+
+function UmComentario({
+  c,
+  meu,
+  onEditar,
+  onExcluir,
+}: {
+  c: Comentario
+  meu: boolean
+  onEditar: (texto: string) => Promise<void>
+  onExcluir: () => Promise<void>
+}) {
+  const [modo, setModo] = useState<"ver" | "editar" | "excluir">("ver")
+  const [texto, setTexto] = useState(c.texto)
+  const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
-  async function enviar() {
+  async function rodar(fn: () => Promise<void>) {
+    setOcupado(true)
+    setErro(null)
+    try {
+      await fn()
+      setModo("ver")
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Não foi possível salvar.")
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  return (
+    <li className="rounded-lg bg-card px-3 py-2 ring-1 ring-foreground/[0.08]">
+      <div className="flex items-baseline gap-2">
+        <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+          <span className="font-semibold text-foreground">{c.autor?.name ?? "Alguém que saiu do escritório"}</span>{" "}
+          <span className="tabular-nums">{quando(c.criadoEm)}</span>
+          {c.editadoEm ? <span title={`Editado em ${quando(c.editadoEm)}`}> (editado)</span> : null}
+        </p>
+        {meu && modo === "ver" ? (
+          <span className="flex shrink-0 gap-0.5">
+            <button
+              type="button"
+              onClick={() => setModo("editar")}
+              aria-label="Editar o comentário"
+              title="Editar"
+              className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              <Pencil size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setModo("excluir")}
+              aria-label="Excluir o comentário"
+              title="Excluir"
+              className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              <Trash2 size={13} />
+            </button>
+          </span>
+        ) : null}
+      </div>
+
+      {modo === "editar" ? (
+        <div className="mt-1.5">
+          <textarea
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            rows={3}
+            autoFocus
+            aria-label="Texto do comentário"
+            className="w-full resize-y rounded-lg border border-input bg-card px-3 py-2 text-[13px] leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          />
+          <div className="mt-1.5 flex items-center gap-2">
+            <Button size="sm" onClick={() => rodar(() => onEditar(texto))} disabled={ocupado || !texto.trim()}>
+              {ocupado ? <Loader2 size={13} className="animate-spin" /> : null}
+              Salvar
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setTexto(c.texto)
+                setModo("ver")
+              }}
+            >
+              Cancelar
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <p className="mt-1 text-[13px] leading-relaxed whitespace-pre-wrap">{c.texto}</p>
+      )}
+
+      {modo === "excluir" ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-destructive/[0.06] px-2.5 py-2" role="alert">
+          <span className="flex-1 text-xs">Excluir este comentário? O histórico vai guardar que ele existiu.</span>
+          <Button size="sm" variant="destructive" onClick={() => rodar(onExcluir)} disabled={ocupado}>
+            {ocupado ? <Loader2 size={13} className="animate-spin" /> : null}
+            Excluir
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setModo("ver")}>
+            Cancelar
+          </Button>
+        </div>
+      ) : null}
+
+      {erro ? <p className="mt-1 text-xs text-destructive">{erro}</p> : null}
+    </li>
+  )
+}
+
+function NovoComentario({ onComentar }: { onComentar: (texto: string) => Promise<void> }) {
+  const [texto, setTexto] = useState("")
+  const [enviando, setEnviando] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  const campo = useId()
+
+  async function comentar() {
+    if (!texto.trim() || enviando) return
     setEnviando(true)
     setErro(null)
     try {
-      await onAbrir(pergunta)
-      setPergunta("")
+      await onComentar(texto)
+      setTexto("")
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível abrir")
+      setErro(e instanceof Error ? e.message : "Não foi possível comentar.")
     } finally {
       setEnviando(false)
     }
   }
 
   return (
-    <div className="rounded-lg bg-muted/50 p-3 shadow-card">
-      <p className="text-xs font-semibold tracking-[0.12em] text-muted-foreground uppercase">
-        Tirar uma dúvida
-      </p>
-      <p className="mt-1 text-xs leading-snug text-muted-foreground">
-        Vira uma tarefa própria, ligada a esta — entra no quadro com
-        responsável e prazo, e volta para cá quando for respondida.
-      </p>
+    <div>
+      <label htmlFor={campo} className="text-xs text-muted-foreground">
+        Novo comentário
+      </label>
       <textarea
-        value={pergunta}
-        onChange={(e) => setPergunta(e.target.value)}
+        id={campo}
+        value={texto}
+        onChange={(e) => setTexto(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) comentar()
+        }}
         rows={2}
-        placeholder="O que precisa ser decidido antes de seguir?"
-        className="mt-2 w-full resize-y rounded-lg border border-input bg-card px-3 py-2 text-[13px] leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        placeholder="O que o cliente contou, o que foi combinado, o que falta…"
+        className="mt-1 w-full resize-y rounded-lg border border-input bg-card px-3 py-2 text-[13px] leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       />
-      <div className="mt-2 flex items-center gap-3">
-        <Button
-          size="sm"
-          onClick={enviar}
-          disabled={pergunta.trim().length < 5 || enviando}
-        >
-          {enviando ? (
-            <Loader2 size={13} className="animate-spin" />
-          ) : (
-            <CircleHelp size={13} />
-          )}
-          Abrir dúvida
+      <div className="mt-1.5 flex items-center gap-3">
+        <Button size="sm" onClick={comentar} disabled={!texto.trim() || enviando}>
+          {enviando ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+          Comentar
         </Button>
         {erro ? <span className="text-xs text-destructive">{erro}</span> : null}
       </div>
@@ -179,17 +516,62 @@ function AbrirDuvida({
   )
 }
 
-/** Responder fecha a dúvida — por isso o aviso antes do botão. */
-function Responder({
-  onResponder,
-}: {
-  onResponder: (resposta: string) => Promise<void>
-}) {
+// ── Histórico ─────────────────────────────────────────────
+
+function LinhaDoTempo({ acoes }: { acoes: Painel["acoes"] }) {
+  if (acoes.length === 0) {
+    return <p className="py-8 text-center text-[13px] text-muted-foreground">Nada aconteceu com esta tarefa ainda.</p>
+  }
+
+  return (
+    <ol className="flex flex-col">
+      {acoes.map((a, i) => (
+        <li key={a.chave} className="relative flex gap-3 pb-3.5">
+          {/* O fio da linha do tempo liga um ponto ao próximo. */}
+          {i < acoes.length - 1 ? (
+            <span aria-hidden className="absolute top-4 bottom-0 left-[5px] w-px bg-foreground/10" />
+          ) : null}
+          <span
+            aria-hidden
+            className={cn(
+              "mt-1.5 size-[11px] shrink-0 rounded-full ring-2 ring-background",
+              a.concluiu ? "bg-emerald-600" : a.autorId ? "bg-foreground/60" : "bg-foreground/25"
+            )}
+          />
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] leading-snug">
+              <span className="font-semibold">{a.autor}</span>{" "}
+              <span className="text-muted-foreground">{a.frases.join("; ")}</span>
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+              {quando(a.em)}
+              {a.daDuvida ? <> · na dúvida “{a.daDuvida}”</> : null}
+            </p>
+            {a.textos.map((t, j) => (
+              <p key={j} className="mt-1 rounded-lg bg-muted/60 px-2.5 py-1.5 text-[13px] leading-relaxed whitespace-pre-wrap">
+                {t}
+              </p>
+            ))}
+            {a.concluiu ? (
+              <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                <CheckCircle2 size={12} aria-hidden />
+                Tarefa concluída
+              </p>
+            ) : null}
+          </div>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/** Responder uma dúvida antiga fecha a dúvida — por isso o aviso antes do botão. */
+function Responder({ onResponder }: { onResponder: (resposta: string) => Promise<void> }) {
   const [resposta, setResposta] = useState("")
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
-  async function enviar() {
+  async function responder() {
     setEnviando(true)
     setErro(null)
     try {
@@ -203,170 +585,86 @@ function Responder({
   }
 
   return (
-    <div className="rounded-lg bg-muted/50 p-3 shadow-card">
-      <p className="text-xs font-semibold tracking-[0.12em] text-muted-foreground uppercase">
-        Responder
-      </p>
+    <div className="rounded-lg bg-muted/50 p-3">
+      <label className="text-xs text-muted-foreground" htmlFor="resposta-duvida">
+        Resposta
+      </label>
       <textarea
+        id="resposta-duvida"
         value={resposta}
         onChange={(e) => setResposta(e.target.value)}
         rows={3}
         autoFocus
         placeholder="A resposta fica junto da pergunta, para quem reabrir o caso depois."
-        className="mt-1.5 w-full resize-y rounded-lg border border-input bg-card px-3 py-2 text-[13px] leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="mt-1 w-full resize-y rounded-lg border border-input bg-card px-3 py-2 text-[13px] leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       />
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <Button size="sm" onClick={enviar} disabled={!resposta.trim() || enviando}>
-          {enviando ? (
-            <Loader2 size={13} className="animate-spin" />
-          ) : (
-            <Send size={13} />
-          )}
+        <Button size="sm" onClick={responder} disabled={!resposta.trim() || enviando}>
+          {enviando ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
           Responder e concluir
         </Button>
-        <span className="text-xs text-muted-foreground">
-          Responder conclui a dúvida e tira o cartão do quadro.
-        </span>
+        <span className="text-xs text-muted-foreground">Responder conclui a dúvida e tira o cartão do quadro.</span>
         {erro ? <span className="text-xs text-destructive">{erro}</span> : null}
       </div>
     </div>
   )
 }
 
-function LinhaDoTempo({ eventos }: { eventos: EventoTarefa[] }) {
-  if (eventos.length === 0) {
-    return (
-      <p className="py-8 text-center text-[13px] text-muted-foreground">
-        Nada aconteceu com esta tarefa ainda.
-      </p>
-    )
-  }
-
-  return (
-    <ol className="flex flex-col gap-3">
-      {eventos.map((e) => {
-        const Icone = ICONE_EVENTO[e.tipo]
-        return (
-          <li key={e.id} className="flex gap-2.5">
-            <span
-              className={cn(
-                "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full ring-1",
-                TOM_EVENTO[e.tipo]
-              )}
-            >
-              <Icone size={13} strokeWidth={2} />
-            </span>
-
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] leading-snug">
-                <span className="font-semibold">
-                  {e.autor?.name ?? "Alguém que saiu do escritório"}
-                </span>{" "}
-                <span className="text-muted-foreground">
-                  {EVENTO_VERBO[e.tipo]}
-                </span>
-                {e.tipo === "STATUS_ALTERADO" ? (
-                  <span className="text-muted-foreground">
-                    {" "}
-                    de{" "}
-                    <span className="font-medium text-foreground">
-                      {STATUS_LABEL[e.statusDe ?? ""] ?? e.statusDe ?? "—"}
-                    </span>{" "}
-                    para{" "}
-                    <span className="font-medium text-foreground">
-                      {STATUS_LABEL[e.statusPara ?? ""] ?? e.statusPara ?? "—"}
-                    </span>
-                  </span>
-                ) : null}
-                <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">
-                  {quando(e.criadoEm)}
-                </span>
-              </p>
-
-              {e.texto ? (
-                <p className="mt-1 rounded-lg bg-muted/60 px-2.5 py-1.5 text-[13px] leading-relaxed whitespace-pre-wrap">
-                  {e.texto}
-                </p>
-              ) : null}
-
-              {/* Evento que aconteceu numa dúvida filha diz isso: fingir
-                  que aconteceu aqui confundiria quem lê a linha do tempo. */}
-              {e.daDuvida ? (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  nesta dúvida: {e.daDuvida.titulo}
-                </p>
-              ) : null}
-            </div>
-          </li>
-        )
-      })}
-    </ol>
-  )
-}
+// ── O conteúdo, montado por tarefa ────────────────────────
 
 /**
- * O conteúdo, montado por tarefa.
- *
- * Fica separado e com `key={tarefaId}` de propósito: assim abrir outra
- * tarefa remonta em vez de reaproveitar o estado da anterior. A versão
- * anterior zerava aba e dados dentro de um efeito, o que é setState
- * síncrono em efeito — cascata de render, e a regra do projeto barra.
- * Montar do zero faz o mesmo trabalho sem efeito nenhum.
+ * Fica separado e com `key={tarefaId}` de propósito: abrir outra
+ * tarefa remonta em vez de reaproveitar o estado da anterior (zerar
+ * dentro de um efeito seria setState síncrono em efeito).
  */
 function ConteudoPainel({
   tarefaId,
+  descricao,
   ehDuvida,
   onMudou,
 }: {
   tarefaId: string
+  descricao: string | null
   ehDuvida: boolean
   onMudou: () => void
 }) {
-  const [aba, setAba] = useState<"tarefa" | "historico">("tarefa")
-  const [dados, setDados] = useState<Historico | null>(null)
-  // Nasce carregando: o fetch dispara na montagem, e começar em `false`
-  // exigiria um setState síncrono no efeito só para dizer a verdade.
+  const [aba, setAba] = useState<"caso" | "historico">("caso")
+  const [dados, setDados] = useState<Painel | null>(null)
   const [carregando, setCarregando] = useState(true)
+  const [falhou, setFalhou] = useState(false)
+  const idCaso = useId()
+  const idHistorico = useId()
 
-  const carregar = useCallback(async () => {
-    try {
-      const r = await fetch(`/api/tarefas/${tarefaId}/historico`)
-      setDados(r.ok ? await r.json() : null)
-    } finally {
-      setCarregando(false)
-    }
-  }, [tarefaId])
+  // Todo setState mora nos callbacks da promessa: o efeito só dispara
+  // a busca, e a regra do projeto barra setState síncrono em efeito.
+  const carregar = useCallback(
+    () =>
+      fetch(`/api/tarefas/${tarefaId}/painel`, { cache: "no-store" })
+        .then(async (r) => {
+          if (!r.ok) throw new Error(String(r.status))
+          setDados(await r.json())
+          setFalhou(false)
+        })
+        .catch(() => setFalhou(true))
+        .finally(() => setCarregando(false)),
+    [tarefaId]
+  )
 
   useEffect(() => {
     carregar()
   }, [carregar])
 
-  async function abrirDuvida(pergunta: string) {
-    const r = await fetch(`/api/tarefas/${tarefaId}/duvidas`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pergunta }),
-    })
-    if (!r.ok) throw new Error((await r.json()).error ?? "Falhou")
+  const analise = analiseDaTarefa(descricao)
+  const relatos = semAnalise(descricao).trim()
+  const base = `/api/tarefas/${tarefaId}`
+
+  async function depois(fn: () => Promise<unknown>) {
+    await fn()
     await carregar()
     onMudou()
   }
 
-  async function responder(resposta: string) {
-    const r = await fetch(`/api/tarefas/${tarefaId}/resposta`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ resposta }),
-    })
-    if (!r.ok) throw new Error((await r.json()).error ?? "Falhou")
-    await carregar()
-    onMudou()
-  }
-
-  const emAberto = (dados?.duvidas ?? []).filter((d) => !d.resposta)
-  const respondida = dados?.eventos.some(
-    (e) => e.tipo === "DUVIDA_RESPONDIDA" && e.tarefaId === tarefaId
-  )
+  const respondida = dados?.acoes.some((a) => !a.daDuvida && a.frases.includes("respondeu"))
 
   return (
     <>
@@ -377,58 +675,110 @@ function ConteudoPainel({
         </DialogDescription>
       ) : null}
 
-      <div role="tablist" className="flex border-b border-border">
-        <Aba ativa={aba === "tarefa"} onClick={() => setAba("tarefa")}>
-          {ehDuvida ? "A dúvida" : "Dúvidas"}
+      <TeseDoCasoBloco tese={dados?.tese ?? null} analise={analise} carregando={carregando} />
+
+      <div role="tablist" aria-label="Partes da tarefa" className="flex border-b border-border">
+        <Aba ativa={aba === "caso"} onClick={() => setAba("caso")} controla={idCaso} contagem={dados?.comentarios.length}>
+          {ehDuvida ? "A dúvida" : "Sobre o caso"}
         </Aba>
-        <Aba
-          ativa={aba === "historico"}
-          onClick={() => setAba("historico")}
-          contagem={dados?.eventos.length}
-        >
+        <Aba ativa={aba === "historico"} onClick={() => setAba("historico")} controla={idHistorico} contagem={dados?.acoes.length}>
           Histórico
         </Aba>
       </div>
 
-      {carregando && !dados ? (
+      {falhou && !dados ? (
+        <p className="py-6 text-center text-[13px] text-destructive">
+          Não foi possível abrir os comentários e o histórico.{" "}
+          <button type="button" onClick={carregar} className="underline underline-offset-2">
+            Tentar de novo
+          </button>
+        </p>
+      ) : carregando && !dados ? (
         <p className="py-8 text-center text-muted-foreground">
-          <Loader2 size={15} className="mx-auto animate-spin" />
+          <Loader2 size={15} className="mx-auto animate-spin" aria-label="Carregando" />
         </p>
       ) : aba === "historico" ? (
-        <LinhaDoTempo eventos={dados?.eventos ?? []} />
-      ) : ehDuvida ? (
-        respondida ? (
-          <p className="rounded-lg bg-emerald-50 px-3 py-2.5 text-[13px] text-emerald-800 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900">
-            Respondida. A resposta está no histórico.
-          </p>
-        ) : (
-          <Responder onResponder={responder} />
-        )
+        <div id={idHistorico} role="tabpanel">
+          <LinhaDoTempo acoes={dados?.acoes ?? []} />
+        </div>
       ) : (
-        <div className="flex flex-col gap-3">
-          {emAberto.length > 0 ? (
-            <div>
-              <p className="text-xs font-semibold tracking-[0.12em] text-muted-foreground uppercase">
-                Esperando resposta
+        <div id={idCaso} role="tabpanel" className="flex flex-col gap-4">
+          {ehDuvida ? (
+            respondida ? (
+              <p className="rounded-lg bg-emerald-50 px-3 py-2.5 text-[13px] text-emerald-800 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900">
+                Respondida. A resposta está no histórico.
               </p>
+            ) : (
+              <Responder
+                onResponder={(resposta) => depois(() => enviar(`${base}/resposta`, "POST", { resposta }))}
+              />
+            )
+          ) : null}
+
+          <LinkDoDrive
+            key={dados?.linkDrive ?? "sem-link"}
+            link={dados?.linkDrive ?? null}
+            gravado={dados?.linkDriveGravado ?? false}
+            onSalvar={(linkDrive) => depois(() => enviar(base, "PATCH", { linkDrive }))}
+          />
+
+          <section aria-labelledby={`${idCaso}-relatos`}>
+            <h3 id={`${idCaso}-relatos`} className="text-sm font-semibold">
+              Relatos do cliente
+            </h3>
+            {relatos ? (
+              <div className="mt-1.5 max-h-72 overflow-y-auto rounded-lg bg-muted/50 px-3 py-2.5 text-[13px] leading-relaxed break-words whitespace-pre-wrap">
+                {relatos}
+              </div>
+            ) : (
+              <p className="mt-1 text-xs text-muted-foreground">Nada escrito ainda. O que o cliente contar pode entrar nos comentários abaixo.</p>
+            )}
+          </section>
+
+          {dados && dados.duvidasAbertas.length > 0 ? (
+            <section aria-labelledby={`${idCaso}-duvidas`}>
+              <h3 id={`${idCaso}-duvidas`} className="text-sm font-semibold">
+                Dúvidas antigas esperando resposta
+              </h3>
               <ul className="mt-1.5 flex flex-col gap-1.5">
-                {emAberto.map((d) => (
-                  <li
-                    key={d.id}
-                    className={cn("rounded-lg px-3 py-2 text-[13px] leading-snug ring-1", DESTAQUE.duvidaCaixa)}
-                  >
-                    <p className="font-medium">{d.titulo}</p>
+                {dados.duvidasAbertas.map((d) => (
+                  <li key={d.id} className={cn("rounded-lg px-3 py-2 text-[13px] leading-snug ring-1", DESTAQUE.duvidaCaixa)}>
+                    <p className="flex items-start gap-1.5 font-medium">
+                      <CircleHelp size={13} aria-hidden className={cn("mt-0.5 shrink-0", DESTAQUE.duvidaIcone)} />
+                      {d.titulo}
+                    </p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      com {d.responsavel?.name ?? "ninguém"} · desde{" "}
-                      {quando(d.criadoEm)}
+                      com {d.responsavel?.name ?? "ninguém"}, desde {quando(d.criadoEm)}
                     </p>
                   </li>
                 ))}
               </ul>
-            </div>
+            </section>
           ) : null}
 
-          <AbrirDuvida onAbrir={abrirDuvida} />
+          <section aria-labelledby={`${idCaso}-equipe`}>
+            <h3 id={`${idCaso}-equipe`} className="text-sm font-semibold">
+              Anotações da equipe
+            </h3>
+            {dados && dados.comentarios.length > 0 ? (
+              <ul className="mt-1.5 flex flex-col gap-1.5">
+                {dados.comentarios.map((c) => (
+                  <UmComentario
+                    key={`${c.id}-${c.editadoEm ?? ""}`}
+                    c={c}
+                    meu={c.autor?.id === dados.eu}
+                    onEditar={(texto) => depois(() => enviar(`${base}/comentarios/${c.id}`, "PATCH", { texto }))}
+                    onExcluir={() => depois(() => enviar(`${base}/comentarios/${c.id}`, "DELETE"))}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-xs text-muted-foreground">Ninguém comentou ainda.</p>
+            )}
+            <div className="mt-3">
+              <NovoComentario onComentar={(texto) => depois(() => enviar(`${base}/comentarios`, "POST", { texto }))} />
+            </div>
+          </section>
         </div>
       )}
     </>
@@ -447,23 +797,28 @@ export function PainelTarefa({
 }: {
   tarefaId: string | null
   titulo: string
-  /** O que a tarefa diz — no TickTick era aqui que morava o caso inteiro. */
+  /** O texto da tarefa — no TickTick era aqui que morava o caso inteiro. */
   descricao?: string | null
   pasta?: string | null
   ehDuvida: boolean
   aberto: boolean
   onFechar: () => void
-  /** A lista do quadro precisa saber que algo entrou ou saiu. */
+  /** O quadro precisa saber que algo mudou. */
   onMudou: () => void
 }) {
   return (
     <Dialog open={aberto} onOpenChange={(v) => !v && onFechar()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-center gap-2">
             {ehDuvida ? (
-              <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold tracking-wide uppercase", DESTAQUE.duvidaEtiqueta)}>
-                <CircleHelp size={11} />
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold",
+                  DESTAQUE.duvidaEtiqueta
+                )}
+              >
+                <CircleHelp size={11} aria-hidden />
                 dúvida
               </span>
             ) : null}
@@ -471,25 +826,14 @@ export function PainelTarefa({
           </DialogTitle>
           {pasta ? (
             <DialogDescription className="flex items-center gap-1">
-              <Folder size={13} className="shrink-0" />
+              <Folder size={13} className="shrink-0" aria-hidden />
               {pasta}
             </DialogDescription>
           ) : null}
         </DialogHeader>
 
-        {descricao ? (
-          <div className="max-h-72 overflow-y-auto rounded-lg bg-muted/50 px-3 py-2.5 text-[13px] leading-relaxed break-words whitespace-pre-wrap">
-            {descricao}
-          </div>
-        ) : null}
-
         {aberto && tarefaId ? (
-          <ConteudoPainel
-            key={tarefaId}
-            tarefaId={tarefaId}
-            ehDuvida={ehDuvida}
-            onMudou={onMudou}
-          />
+          <ConteudoPainel key={tarefaId} tarefaId={tarefaId} descricao={descricao ?? null} ehDuvida={ehDuvida} onMudou={onMudou} />
         ) : null}
       </DialogContent>
     </Dialog>

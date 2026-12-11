@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { TarefaStatusEnum, TarefaPrioridadeEnum, TimeTarefaEnum } from "./enums"
 import { ETAPAS, type EtapaId } from "@/lib/domain/tarefa/fluxo"
+import { ehLinkDoDrive } from "@/lib/domain/tarefa/tese"
 
 /**
  * Id gravado pelo banco. `z.guid()` e não `uuid()`: o formato é o mesmo,
@@ -42,6 +43,15 @@ export const TarefaPatchSchema = z
     prioridade: TarefaPrioridadeEnum.optional(),
     /** Mudar de etapa é gravar a pasta da etapa nova (junto do time). */
     pasta: z.string().trim().max(200).nullable().optional(),
+    /** A pasta do cliente no Drive. Vazio apaga. */
+    linkDrive: z
+      .string()
+      .trim()
+      .max(500)
+      .nullable()
+      .optional()
+      .transform((v) => (v === "" ? null : v))
+      .refine((v) => !v || ehLinkDoDrive(v), "O link precisa ser do Google Drive (https://drive.google.com/…)."),
   })
   .refine((d) => Object.keys(d).length > 0, {
     message: "Nada para atualizar",

@@ -4,7 +4,8 @@ import { TarefaSchema, TarefaPatchSchema } from "@/lib/validators"
 import { getCurrentUser } from "@/lib/auth"
 import { toCamelCase, toSnakeCase } from "@/lib/utils"
 import { idsDoEscritorio } from "@/lib/escritorio"
-import { etapaDaTarefa } from "@/lib/domain/tarefa"
+import { analiseDaTarefa, descreverEdicao, etapaDaTarefa, textoComAnalise } from "@/lib/domain/tarefa"
+import { registrarEvento } from "@/lib/tarefas/caso"
 import { faltaMigration, fluxoDisponivel, garantirNoFluxo } from "@/lib/fluxo/servidor"
 import { tarefaComoFicou } from "@/lib/tarefas/servico"
 
@@ -70,11 +71,30 @@ export async function PUT(
       )
     }
 
+    const doEscritorio = await idsDoEscritorio()
+    const { data: antes } = await supabase
+      .from("tarefas")
+      .select("titulo, descricao, data, hora, status, prioridade, setor, responsavel_id, pasta")
+      .eq("id", id)
+      .in("user_id", doEscritorio)
+      .maybeSingle()
+    if (!antes) {
+      return NextResponse.json({ error: "Tarefa não encontrada" }, { status: 404 })
+    }
+
+    // A análise do Claude faz parte da Tese do Caso: é pétrea. Editar o
+    // texto da tarefa não a apaga nem a muda — o bloco volta como era.
+    const campos = { ...validatedFields.data }
+    const analise = analiseDaTarefa(antes.descricao)
+    if (analise && campos.descricao !== undefined) {
+      campos.descricao = textoComAnalise(campos.descricao, analise)
+    }
+
     const { data: tarefa, error } = await supabase
       .from("tarefas")
-      .update(toSnakeCase(validatedFields.data))
+      .update(toSnakeCase(campos))
       .eq("id", id)
-      .in("user_id", await idsDoEscritorio())
+      .in("user_id", doEscritorio)
       .select()
       .single()
 
@@ -84,6 +104,16 @@ export async function PUT(
         { error: "Erro interno do servidor" },
         { status: 500 }
       )
+    }
+
+    // O histórico guarda o que mudou e quem mudou (não o conteúdo).
+    const editado = descreverEdicao(
+      { ...toCamelCase(antes), responsavelId: antes.responsavel_id },
+      campos
+    )
+    if (editado) await registrarEvento(id, "TAREFA_EDITADA", user.id, { texto: editado })
+    if (campos.status && campos.status !== antes.status) {
+      await registrarEvento(id, "STATUS_ALTERADO", user.id, { statusDe: antes.status, statusPara: campos.status })
     }
 
     return NextResponse.json(
@@ -126,19 +156,17 @@ export async function PATCH(
 
     const doEscritorio = await idsDoEscritorio()
 
-    // O status de antes, lido antes de escrever: é a metade do evento
-    // que deixa de existir depois do UPDATE. Só é buscado quando o
-    // PATCH mexe em status — trocar o time não vira histórico.
-    let statusAntes: string | null = null
-    if (parsed.data.status !== undefined) {
-      const { data: anterior } = await supabase
-        .from("tarefas")
-        .select("status")
-        .eq("id", id)
-        .in("user_id", doEscritorio)
-        .maybeSingle()
-      statusAntes = anterior?.status ?? null
-    }
+    // Como estava antes de escrever: é a metade do evento que deixa de
+    // existir depois do UPDATE. Desde 11/12/2026 toda mudança vira
+    // histórico (time, responsável, prioridade, link do Drive), não só
+    // o status — é o que vai dizer quem fez o quê na semana.
+    const { data: anterior } = await supabase
+      .from("tarefas")
+      .select("status, setor, responsavel_id, prioridade, pasta, link_drive")
+      .eq("id", id)
+      .in("user_id", doEscritorio)
+      .maybeSingle()
+    const statusAntes: string | null = anterior?.status ?? null
 
     const { data: tarefa, error } = await supabase
       .from("tarefas")
@@ -176,7 +204,24 @@ export async function PATCH(
       }
     }
 
-    // Trocar o time por aqui (arrastar no quadro geral) numa tarefa que
+    if (anterior) {
+      const { status: _status, ...semStatus } = parsed.data
+      void _status
+      const editado = descreverEdicao(
+        {
+          setor: anterior.setor,
+          responsavelId: anterior.responsavel_id,
+          prioridade: anterior.prioridade,
+          pasta: anterior.pasta,
+          linkDrive: anterior.link_drive,
+        },
+        semStatus,
+        () => (tarefa.responsavel as { name?: string } | null)?.name ?? "outra pessoa"
+      )
+      if (editado) await registrarEvento(id, "TAREFA_EDITADA", user.id, { texto: editado })
+    }
+
+    // Trocar o time por aqui (o menu do quadro geral) numa tarefa que
     // ainda seguia a pasta do TickTick: ela entra no fluxo já no time
     // escolhido. Se já estava no fluxo, o gatilho do banco levou as
     // partes abertas para o time novo.

@@ -23,7 +23,7 @@ import { getSession } from "@/lib/session"
 
 const AREAS: { href: string; icone: LucideIcon; nome: string; oQue: string }[] = [
   { href: "/clientes", icone: Users, nome: "Clientes", oQue: "As pessoas atendidas. Cada uma tem uma ficha com dados, documentos e casos." },
-  { href: "/tarefas", icone: ListChecks, nome: "Tarefas", oQue: "O que cada time precisa fazer. Arraste o cartão para passar a outro time." },
+  { href: "/tarefas", icone: ListChecks, nome: "Tarefas", oQue: "O que cada time precisa fazer. O menu do cartão passa a tarefa a outro time." },
   { href: "/processos", icone: FileText, nome: "Processos", oQue: "Todos os casos, no INSS e na Justiça, num quadro ou numa lista." },
   { href: "/inss", icone: Landmark, nome: "Administrativo", oQue: "Os requerimentos no INSS, separados por família de benefício." },
   { href: "/judicial", icone: Gavel, nome: "Judicial", oQue: "As ações na Justiça, por fase, com consulta ao DataJud." },

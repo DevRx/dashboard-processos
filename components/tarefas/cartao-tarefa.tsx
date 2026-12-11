@@ -131,9 +131,6 @@ export function MenuSuspenso({
 export function CartaoTarefa({
   tarefa,
   usuarios,
-  arrastando,
-  onArrastarInicio,
-  onArrastarFim,
   onTrocarTime,
   onTrocarResponsavel,
   onConcluir,
@@ -141,13 +138,9 @@ export function CartaoTarefa({
   trecho,
   rodape,
   acaoExtra,
-  arrastavel = true,
 }: {
   tarefa: Tarefa
   usuarios: Usuario[]
-  arrastando: boolean
-  onArrastarInicio: () => void
-  onArrastarFim: () => void
   onTrocarTime: (time: TimeTarefa | null) => void
   onTrocarResponsavel: (responsavelId: string | null) => void
   onConcluir: () => void
@@ -158,8 +151,6 @@ export function CartaoTarefa({
   rodape?: React.ReactNode
   /** Na linha de baixo do cartão, antes do concluir (o "Mover"). */
   acaoExtra?: React.ReactNode
-  /** Nas telas de etapa não há onde soltar: o cartão não se arrasta. */
-  arrastavel?: boolean
 }) {
   const prazo = formatarData(tarefa.data)
   const atrasada = tarefa.data.slice(0, 10) < hojeISO()
@@ -167,20 +158,19 @@ export function CartaoTarefa({
   const paleta = paletaDe(tarefa.setor)
 
   return (
+    // Sem arrastar (11/12/2026): o time se troca pelo menu "Trocar
+    // time". Clicar no cartão abre a tarefa, fora dos botões e menus.
     <div
-      draggable={arrastavel}
-      onDragStart={(e) => {
-        e.dataTransfer.setData("text/plain", tarefa.id)
-        e.dataTransfer.effectAllowed = "move"
-        onArrastarInicio()
+      onClick={(e) => {
+        const alvo = e.target as HTMLElement
+        if (!e.currentTarget.contains(alvo) || alvo.closest("button, a, input, textarea, select, [role=menu]")) return
+        if (window.getSelection()?.toString()) return
+        onAbrir()
       }}
-      onDragEnd={onArrastarFim}
       className={cn(
-        "relative rounded-xl p-3 shadow-card transition-[opacity,box-shadow,transform] hover:shadow-float has-[[aria-expanded=true]]:z-30",
+        "relative cursor-pointer rounded-xl p-3 shadow-card transition-[box-shadow,transform] hover:shadow-float has-[[aria-expanded=true]]:z-30",
         // A cor do time vai no cartão: fundo claro e faixa à esquerda.
-        paleta ? cn("border-l-4", paleta.cartao, paleta.borda) : "bg-card",
-        arrastavel && "cursor-grab active:cursor-grabbing",
-        arrastando && "opacity-40"
+        paleta ? cn("border-l-4", paleta.cartao, paleta.borda) : "bg-card"
       )}
     >
       <div className="flex items-start gap-2">
@@ -239,7 +229,7 @@ export function CartaoTarefa({
           >
             {responsavel ? nomeCurto(responsavel.name) : "Sem responsável"}
           </p>
-          {/* O título abre a tarefa: é onde moram as dúvidas e o
+          {/* O título abre a tarefa: é onde moram os comentários e o
               histórico. Botão e não div com onClick — a tarefa precisa
               abrir pelo teclado como abre pelo mouse. */}
           <button

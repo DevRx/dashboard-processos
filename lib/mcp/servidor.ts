@@ -18,6 +18,7 @@ import {
   gruposDa,
   tarefaCombina,
   textoComAnalise,
+  RESULTADO_ANALISE_LABEL,
   termosDaBusca,
   usuarioDaPessoa,
   type Atribuicao,
@@ -31,6 +32,7 @@ import { atribuicoesDaTarefa, usuariosDoFluxo } from "@/lib/fluxo/servidor"
 import { avisoAoClienteLiberado } from "@/lib/configuracoes"
 import { abrirDuvida, agirNoFluxo, criarTarefa, nasceuDeIntimacao, tarefasAbertasComFluxo, type Resultado } from "@/lib/tarefas/servico"
 import { tarefaDaTela } from "@/lib/fluxo/tela"
+import { gravarTese, registrarEvento } from "@/lib/tarefas/caso"
 import { diagnosticar } from "@/lib/saude"
 import { rodarRotinaDjen } from "@/lib/intimacoes/rotina"
 
@@ -259,6 +261,7 @@ export function servidorDoClaude(eu: CurrentUser): McpServer {
           if (e.campo) linhas.push(`O cartão precisa dizer: ${e.campo}`)
           for (const r of e.regras) linhas.push(`- ${r}`)
           for (const s of e.saidas) linhas.push(`→ ${s.quando}: vai para ${nomeDoLugar(ETAPAS[s.para].time, s.para)} (\`${s.para}\`)`)
+          if (e.semSaida) linhas.push(`→ ${e.semSaida}: é só concluir a tarefa`)
           linhas.push("")
         }
       }
@@ -545,6 +548,7 @@ export function servidorDoClaude(eu: CurrentUser): McpServer {
         .eq("id", id)
         .in("user_id", await idsDoEscritorio())
       if (error) return falhou("Não consegui gravar o parecer na tarefa.")
+      await registrarEvento(id, "TESE_REGISTRADA", eu.id, { texto: `a análise (caso ${RESULTADO_ANALISE_LABEL[resultado]})` })
 
       // Gravado o parecer, o próprio Claude leva a tarefa adiante, com os
       // responsáveis da etapa de destino (Agendar vídeo: Claude e Tayane;
@@ -565,6 +569,38 @@ export function servidorDoClaude(eu: CurrentUser): McpServer {
         ...(aviso ? { aviso } : { foiPara: nomeDoLugar(ETAPAS[destino].time, destino) }),
         tarefa: depois ? resumoDaTarefa(depois, equipe) : null,
       })
+    }
+  )
+
+  servidor.registerTool(
+    "registrar_tese",
+    {
+      title: "Escrever a Tese do Caso",
+      description:
+        "Grava a Tese do Caso de uma tarefa: a parte pétrea, que só o Claude escreve e a equipe só lê — nome do cliente, data de nascimento, CPF, " +
+        "senha do INSS (o contrato pede ao cliente que não a troque) e a tese. Mande só o que souber; campo vazio não apaga nada. " +
+        "Campo já preenchido NÃO é sobrescrito: para corrigir um engano, mande corrigir: true (a correção fica no histórico). " +
+        "A senha é guardada cifrada e nunca aparece no histórico. linkDrive (a pasta do cliente no Drive) é opcional e a equipe também pode trocá-lo.",
+      inputSchema: {
+        id: z.string().describe("Id da tarefa."),
+        nome: z.string().min(3).max(200).optional().describe("Nome completo do cliente, como no documento."),
+        dataNascimento: z.string().optional().describe("Data de nascimento, dd/mm/aaaa."),
+        cpf: z.string().optional().describe("CPF, com ou sem pontuação."),
+        senhaInss: z.string().min(1).max(200).optional().describe("Senha do Meu INSS / gov.br do cliente."),
+        tese: z
+          .string()
+          .min(20)
+          .max(6000)
+          .optional()
+          .describe("A tese do caso: o benefício, o fundamento e o que sustenta o pedido."),
+        linkDrive: z.string().max(500).optional().describe("Link da pasta do cliente no Google Drive."),
+        corrigir: z.boolean().optional().describe("true só para corrigir campo já preenchido."),
+      },
+    },
+    async ({ id, corrigir, ...campos }) => {
+      const r = await gravarTese(eu, id, campos, Boolean(corrigir))
+      if (r.status >= 400) return falhou(String(r.corpo.error ?? "Não consegui gravar a Tese do Caso."))
+      return texto(r.corpo)
     }
   )
 

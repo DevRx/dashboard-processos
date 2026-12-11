@@ -422,6 +422,8 @@ function Concluir({
   const minha = grupo.abertas.find((a) => a.responsavelId && a.responsavelId === eu)
   // Ao concluir, só as saídas do fluxo normal; as de "só no menu" ficam no "…".
   const saidas = grupo.etapa ? ETAPAS[grupo.etapa].saidas.filter((s) => !s.soNoMenu) : []
+  // Onde "só concluir" é um caminho com nome (Lead fraco → banco de dados).
+  const semSaida = grupo.etapa ? ETAPAS[grupo.etapa].semSaida : undefined
   const nome = (id: string | null) => usuarios.find((u) => u.id === id)?.name ?? "Sem responsável"
   const fechar = useCallback(() => setPergunta(null), [])
   // Etapa em que os responsáveis são alternativas (a entrega do rosa):
@@ -509,7 +511,9 @@ function Concluir({
                 fechar()
               }}
             >
-              Só concluir{cartao.outros.length ? " esta etapa" : " a tarefa"}
+              {semSaida && !cartao.outros.length
+                ? semSaida
+                : `Só concluir${cartao.outros.length ? " esta etapa" : " a tarefa"}`}
             </ItemMenu>
           </>
         )}
@@ -560,9 +564,6 @@ function CartaoKanban({
   usuarios,
   eu,
   termos,
-  arrastando,
-  onArrastar,
-  onSoltarFim,
   agir,
   onAbrir,
 }: {
@@ -570,9 +571,6 @@ function CartaoKanban({
   usuarios: Usuario[]
   eu?: string
   termos: string[]
-  arrastando: boolean
-  onArrastar: () => void
-  onSoltarFim: () => void
   agir: (corpo: Record<string, unknown>, aviso: string, desfazer?: Record<string, unknown>) => void
   onAbrir: () => void
 }) {
@@ -591,18 +589,22 @@ function CartaoKanban({
     )
 
   return (
+    // Sem arrastar (pedido de 11/12/2026): a tarefa anda pelo concluir
+    // e pelo menu, que perguntam para onde — arrastar movia sem pergunta
+    // e sem querer. Clicar em qualquer ponto do cartão abre a tarefa; o
+    // título continua sendo o botão, para quem usa teclado.
     <article
-      draggable
-      onDragStart={(e) => {
-        e.dataTransfer.setData("text/plain", JSON.stringify({ id: tarefa.id, de }))
-        e.dataTransfer.effectAllowed = "move"
-        onArrastar()
+      onClick={(e) => {
+        const alvo = e.target as HTMLElement
+        // Clique num botão do cartão, ou num menu flutuante dele (que o
+        // React faz borbulhar até aqui), não é "abrir".
+        if (!e.currentTarget.contains(alvo) || alvo.closest("button, a, input, textarea, select, [role=menu]")) return
+        if (window.getSelection()?.toString()) return
+        onAbrir()
       }}
-      onDragEnd={onSoltarFim}
       className={cn(
-        "group relative cursor-grab rounded-xl border-l-[3px] bg-card p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-foreground/[0.06] transition-[box-shadow,opacity] [contain-intrinsic-size:auto_92px] [content-visibility:auto] hover:shadow-card active:cursor-grabbing",
-        CORES_TIME[grupo.setor].borda,
-        arrastando && "opacity-40"
+        "group relative cursor-pointer rounded-xl border-l-[3px] bg-card p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-foreground/[0.06] transition-[box-shadow] [contain-intrinsic-size:auto_92px] [content-visibility:auto] hover:shadow-card",
+        CORES_TIME[grupo.setor].borda
       )}
     >
       <div className="flex items-start gap-2">
@@ -835,7 +837,7 @@ function RegraDaColuna({ coluna }: { coluna: Coluna }) {
         ) : (
           <p className="text-[13px] leading-relaxed">
             Tarefas do {TIME_LABEL[coluna.lugar.setor].toLowerCase()} que ainda não estão numa etapa do fluxo — em geral,
-            listas do TickTick que o desenho não tem. Arraste para uma etapa ou use “Mover” no cartão.
+            listas do TickTick que o desenho não tem. Use “Mover” no menu do cartão para pôr numa etapa.
           </p>
         )}
       </Flutuante>
@@ -870,8 +872,6 @@ export function KanbanTime({
   // A tela monta os primeiros e oferece "mostrar mais"; a busca e os
   // filtros continuam valendo sobre todos (o filtro é antes da janela).
   const [mostrando, setMostrando] = useState<Record<string, number>>({})
-  const [arrastando, setArrastando] = useState<string | null>(null)
-  const [alvo, setAlvo] = useState<string | null>(null)
   const [aviso, setAviso] = useState<{ texto: string; desfazer?: () => void; erro?: boolean } | null>(null)
   const [trazendo, setTrazendo] = useState(false)
   const relogio = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -979,26 +979,6 @@ export function KanbanTime({
     },
     [agir, avisar, patch]
   )
-
-  const soltar = (e: React.DragEvent, coluna: Coluna) => {
-    e.preventDefault()
-    setAlvo(null)
-    setArrastando(null)
-    try {
-      const { id, de } = JSON.parse(e.dataTransfer.getData("text/plain")) as { id: string; de: Lugar }
-      if (de.setor === coluna.lugar.setor && de.etapa === coluna.lugar.etapa) return
-      const t = tarefas.find((x) => x.id === id)
-      const para = coluna.lugar
-      fazer(
-        id,
-        { acao: "mover", de, para, ...(para.etapa ? {} : { responsaveis: null }) },
-        `${t?.titulo ?? "A tarefa"} foi para ${nomeDoLugar(para)}.`,
-        { acao: "mover", de: para, para: de, responsaveis: null }
-      )
-    } catch {
-      // arrasto que não veio de um cartão: ignora
-    }
-  }
 
   async function trazerTudo() {
     setTrazendo(true)
@@ -1179,22 +1159,13 @@ export function KanbanTime({
         <div className="flex min-w-max items-start gap-3 px-4 sm:px-5 md:px-7">
           {colunas.map((coluna) => {
             const lista = porColuna.get(coluna.chave) ?? []
-            const ehAlvo = alvo === coluna.chave
             return (
               <section
                 key={coluna.chave}
                 aria-label={`Coluna ${coluna.rotulo ? `${coluna.rotulo} ` : ""}${coluna.titulo}`}
-                onDragOver={(e) => {
-                  e.preventDefault()
-                  e.dataTransfer.dropEffect = "move"
-                  setAlvo(coluna.chave)
-                }}
-                onDragLeave={() => setAlvo((a) => (a === coluna.chave ? null : a))}
-                onDrop={(e) => soltar(e, coluna)}
                 style={{ scrollSnapAlign: "start" }}
                 className={cn(
-                  "flex max-h-[calc(100dvh-236px)] min-h-[200px] w-[84vw] max-w-[320px] shrink-0 flex-col rounded-2xl bg-muted/55 ring-1 ring-foreground/[0.04] transition-shadow sm:w-[300px] md:max-h-[calc(100dvh-200px)]",
-                  ehAlvo && "ring-2 ring-foreground/30"
+                  "flex max-h-[calc(100dvh-236px)] min-h-[200px] w-[84vw] max-w-[320px] shrink-0 flex-col rounded-2xl bg-muted/55 ring-1 ring-foreground/[0.04] sm:w-[300px] md:max-h-[calc(100dvh-200px)]"
                 )}
               >
                 <header className="flex items-center gap-1.5 rounded-t-2xl px-3 pt-3 pb-2">
@@ -1238,14 +1209,10 @@ export function KanbanTime({
                       usuarios={usuarios}
                       eu={eu}
                       termos={termos}
-                      arrastando={arrastando === c.grupo.chave}
-                      onArrastar={() => setArrastando(c.grupo.chave)}
-                      onSoltarFim={() => {
-                        setArrastando(null)
-                        setAlvo(null)
-                      }}
                       agir={(corpo, texto, desfazer) => fazer(c.tarefa.id, corpo, texto, desfazer)}
-                      onAbrir={() => setAberta(c.tarefa)}
+                      // No painel, onde a tarefa ESTÁ (o cartão sabe); a `pasta`
+                      // gravada pode ser a de quando ela entrou no fluxo.
+                      onAbrir={() => setAberta({ ...c.tarefa, pasta: nomeDoLugar({ setor: c.grupo.setor, etapa: c.grupo.etapa }) })}
                     />
                   ))}
 
@@ -1263,12 +1230,9 @@ export function KanbanTime({
                     <button
                       type="button"
                       onClick={() => setNovaEm(coluna.chave)}
-                      className={cn(
-                        "rounded-xl border border-dashed py-6 text-center text-[13px] text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground",
-                        arrastando ? "border-foreground/30" : "border-foreground/10"
-                      )}
+                      className="rounded-xl border border-dashed border-foreground/10 py-6 text-center text-[13px] text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground"
                     >
-                      {arrastando ? "Solte aqui" : termos.length || soMinhas ? "Nada com esse filtro" : "Nenhuma tarefa. Criar uma"}
+                      {termos.length || soMinhas ? "Nada com esse filtro" : "Nenhuma tarefa. Criar uma"}
                     </button>
                   ) : null}
                 </div>

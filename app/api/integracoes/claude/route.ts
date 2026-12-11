@@ -36,6 +36,21 @@ const EMAIL_DO_CLAUDE = "claude@assistente.local"
  */
 const PASSE_LIVRE_VERCEL = process.env.VERCEL_AUTOMATION_BYPASS_SECRET || null
 
+/**
+ * O endereço fixo do sistema, para a URL do conector.
+ *
+ * Sem isto a tela montava a URL com o endereço que estivesse na barra
+ * do navegador. Quem abre o sistema pelo painel da Vercel está numa
+ * URL de *deployment* (`...-h4sh.vercel.app`), e uma URL dessas tem
+ * dois problemas: ela sempre exige o login da Vercel, por mais que o
+ * domínio de produção não exija, e ela morre quando aquele deploy é
+ * apagado — o conector passa a receber 410 do nada, dias depois de
+ * ter funcionado. O domínio de produção não tem nenhum dos dois.
+ */
+const ENDERECO_FIXO = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : null
+
 type ErroBanco = { code?: string; message?: string } | null
 
 function semTabela(e: ErroBanco) {
@@ -73,7 +88,7 @@ export async function GET() {
 
   if (error) {
     if (semTabela(error)) {
-      return NextResponse.json({ tabelaPronta: false, aviso: MENSAGEM_SEM_TABELA, conta, chaves: [], passeLivreVercel: Boolean(PASSE_LIVRE_VERCEL) })
+      return NextResponse.json({ tabelaPronta: false, aviso: MENSAGEM_SEM_TABELA, conta, chaves: [], passeLivreVercel: Boolean(PASSE_LIVRE_VERCEL), enderecoFixo: ENDERECO_FIXO })
     }
     console.error("Chaves do conector:", error.message)
     return NextResponse.json({ error: "Erro interno do servidor" }, { status: 500 })
@@ -91,7 +106,7 @@ export async function GET() {
       conta: usuario?.name ?? null,
     }
   })
-  return NextResponse.json({ tabelaPronta: true, conta, chaves, passeLivreVercel: Boolean(PASSE_LIVRE_VERCEL) })
+  return NextResponse.json({ tabelaPronta: true, conta, chaves, passeLivreVercel: Boolean(PASSE_LIVRE_VERCEL), enderecoFixo: ENDERECO_FIXO })
 }
 
 const PedidoSchema = z.discriminatedUnion("acao", [
@@ -163,5 +178,5 @@ export async function POST(request: NextRequest) {
 
   // O complemento da URL do conector: o passe livre da Vercel, se houver.
   const complemento = PASSE_LIVRE_VERCEL ? `?x-vercel-protection-bypass=${encodeURIComponent(PASSE_LIVRE_VERCEL)}` : ""
-  return NextResponse.json({ chave, prefixo, conta, contaCriada, complemento }, { status: 201 })
+  return NextResponse.json({ chave, prefixo, conta, contaCriada, complemento, enderecoFixo: ENDERECO_FIXO }, { status: 201 })
 }

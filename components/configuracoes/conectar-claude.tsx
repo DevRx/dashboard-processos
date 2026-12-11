@@ -21,6 +21,8 @@ type Chave = {
 type Estado = {
   tabelaPronta: boolean
   passeLivreVercel?: boolean
+  /** Domínio de produção, vindo do servidor. Ver a API do conector. */
+  enderecoFixo?: string | null
   aviso?: string
   conta: { id: string; name: string } | null
   chaves: Chave[]
@@ -79,12 +81,25 @@ export function ConectarClaude() {
   const [gerando, setGerando] = useState(false)
   const [nova, setNova] = useState<{ chave: string; complemento: string } | null>(null)
   const [revogar, setRevogar] = useState<string | null>(null)
-  // O endereço é o deste site: no servidor não há como saber, e o HTML
-  // sai sem ele.
-  const endereco = useSyncExternalStore(
+  // De onde o navegador está vendo o sistema agora.
+  const origemAtual = useSyncExternalStore(
     semAssinatura,
-    () => `${window.location.origin}/api/mcp`,
+    () => window.location.origin,
     () => ""
+  )
+
+  // A URL do conector sai SEMPRE do domínio de produção quando o
+  // servidor sabe qual é. Montá-la com o endereço da barra entrega uma
+  // URL de deployment a quem abriu o sistema pelo painel da Vercel — e
+  // URL de deployment exige login da Vercel e vira 410 quando aquele
+  // deploy é apagado, derrubando o conector dias depois.
+  const base = estado?.enderecoFixo || origemAtual
+  const endereco = base ? `${base}/api/mcp` : ""
+
+  // Avisar quando a pessoa está num deployment: a URL que ela vê aqui
+  // não é a da barra, e isso precisa ficar explícito.
+  const emDeployment = Boolean(
+    estado?.enderecoFixo && origemAtual && !origemAtual.startsWith(estado.enderecoFixo)
   )
 
   const carregar = useCallback(() => {
@@ -191,6 +206,14 @@ export function ConectarClaude() {
                   : 'A conta "Claude" será criada junto com a primeira chave.'}
               </span>
             </div>
+
+            {emDeployment ? (
+              <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs leading-snug text-muted-foreground ring-1 ring-border">
+                Você abriu o sistema por um endereço de pré-visualização da Vercel. A URL acima já usa o endereço
+                definitivo (<b>{estado.enderecoFixo}</b>) de propósito: a de pré-visualização pede login e para de
+                funcionar quando aquele deploy é apagado.
+              </p>
+            ) : null}
 
             {!estado.passeLivreVercel ? (
               <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs leading-snug text-muted-foreground ring-1 ring-border">

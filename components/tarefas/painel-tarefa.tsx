@@ -147,19 +147,62 @@ function Aba({
 
 // ── Tese do Caso ──────────────────────────────────────────
 
-function Senha({ senha }: { senha: string }) {
-  const [visivel, setVisivel] = useState(false)
-  const [copiada, setCopiada] = useState(false)
+const CLASSE_ICONE =
+  "flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+
+/**
+ * Copia um dado da Tese para colar no Meu INSS e nos protocolos
+ * administrativos. Confirma com o ícone de visto e um aviso curto, lido
+ * também pelo leitor de tela. Se o navegador recusar a cópia, `onFalha`
+ * decide o que fazer: a senha, por exemplo, aparece para ser copiada à mão.
+ */
+function BotaoCopiar({
+  valor,
+  rotulo,
+  aviso,
+  onFalha,
+}: {
+  valor: string
+  rotulo: string
+  aviso: string
+  onFalha?: () => void
+}) {
+  const [copiado, setCopiado] = useState(false)
 
   async function copiar() {
     try {
-      await navigator.clipboard.writeText(senha)
-      setCopiada(true)
-      setTimeout(() => setCopiada(false), 2000)
+      await navigator.clipboard.writeText(valor)
+      setCopiado(true)
+      setTimeout(() => setCopiado(false), 2000)
     } catch {
-      setVisivel(true)
+      onFalha?.()
     }
   }
+
+  return (
+    <>
+      <button type="button" onClick={copiar} aria-label={rotulo} title={rotulo} className={CLASSE_ICONE}>
+        {copiado ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
+      </button>
+      <span aria-live="polite" className="text-xs text-emerald-700 dark:text-emerald-400">
+        {copiado ? aviso : ""}
+      </span>
+    </>
+  )
+}
+
+/** CPF à vista; o copiar leva só os números, como o Meu INSS pede. */
+function Cpf({ cpf }: { cpf: string }) {
+  return (
+    <span className="flex items-center gap-1">
+      <span className="tabular-nums">{formatarCPF(cpf)}</span>
+      <BotaoCopiar valor={cpf.replace(/\D/g, "")} rotulo="Copiar o CPF (só os números)" aviso="Copiado" />
+    </span>
+  )
+}
+
+function Senha({ senha }: { senha: string }) {
+  const [visivel, setVisivel] = useState(false)
 
   return (
     <span className="flex items-center gap-1">
@@ -169,22 +212,11 @@ function Senha({ senha }: { senha: string }) {
         onClick={() => setVisivel((v) => !v)}
         aria-label={visivel ? "Esconder a senha" : "Mostrar a senha"}
         title={visivel ? "Esconder" : "Mostrar"}
-        className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+        className={CLASSE_ICONE}
       >
         {visivel ? <EyeOff size={14} /> : <Eye size={14} />}
       </button>
-      <button
-        type="button"
-        onClick={copiar}
-        aria-label="Copiar a senha"
-        title="Copiar"
-        className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-      >
-        {copiada ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
-      </button>
-      <span aria-live="polite" className="text-xs text-emerald-700 dark:text-emerald-400">
-        {copiada ? "Copiada" : ""}
-      </span>
+      <BotaoCopiar valor={senha} rotulo="Copiar a senha" aviso="Copiada" onFalha={() => setVisivel(true)} />
     </span>
   )
 }
@@ -243,7 +275,7 @@ function TeseDoCasoBloco({
                 falta
               )}
             </Dado>
-            <Dado rotulo="CPF">{tese?.cpf ? <span className="tabular-nums">{formatarCPF(tese.cpf)}</span> : falta}</Dado>
+            <Dado rotulo="CPF">{tese?.cpf ? <Cpf cpf={tese.cpf} /> : falta}</Dado>
             <Dado rotulo="Senha do INSS">{tese?.senhaInss ? <Senha senha={tese.senhaInss} /> : falta}</Dado>
           </dl>
 

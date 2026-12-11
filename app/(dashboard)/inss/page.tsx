@@ -138,10 +138,6 @@ export default function AdministrativoPage() {
       {/* A logo mora numa placa clara própria: no tema escuro ela
           continua legível sem precisar de uma segunda arte. */}
       <section className="overflow-hidden rounded-xl bg-card shadow-card">
-        <span
-          aria-hidden
-          className="block h-1 w-full bg-gradient-to-r from-[#1351B4] via-[#FFCD07] to-[#168821]"
-        />
         <div className="flex flex-wrap items-center gap-x-6 gap-y-4 px-5 py-4">
           <div className="flex shrink-0 items-center rounded-lg bg-white px-3.5 py-2.5 ring-1 ring-black/5">
             <Image
@@ -171,7 +167,7 @@ export default function AdministrativoPage() {
               <span className="font-heading text-xl leading-none font-semibold tabular-nums">
                 {ativos.length}
               </span>
-              <span className="text-xs leading-tight font-semibold tracking-wide uppercase">
+              <span className="text-xs leading-tight font-semibold">
                 na fila
               </span>
             </div>
@@ -187,7 +183,7 @@ export default function AdministrativoPage() {
               <span className="font-heading text-xl leading-none font-semibold tabular-nums">
                 {aMarcarPericia}
               </span>
-              <span className="text-xs leading-tight font-semibold tracking-wide uppercase">
+              <span className="text-xs leading-tight font-semibold">
                 perícias
                 <br />a marcar
               </span>
@@ -259,7 +255,7 @@ export default function AdministrativoPage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px] text-sm">
                 <thead>
-                  <tr className="border-b border-border text-left text-xs tracking-wide text-muted-foreground uppercase">
+                  <tr className="border-b border-border text-left text-xs text-muted-foreground">
                     <th className="py-2 pr-3 font-medium">Cliente</th>
                     <th className="py-2 pr-3 font-medium">Base legal</th>
                     <th className="py-2 pr-3 font-medium">Documentos</th>

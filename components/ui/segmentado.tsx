@@ -13,7 +13,7 @@ export type OpcaoSegmentada<T extends string> = {
 }
 
 const TOM_ATIVO: Record<NonNullable<OpcaoSegmentada<string>["tom"]>, string> = {
-  padrao: "bg-card text-foreground shadow-sm shadow-card",
+  padrao: "bg-card text-foreground shadow-card dark:bg-white/[0.16]",
   sucesso:
     "bg-status-success text-status-success-foreground shadow-sm ring-1 ring-status-success-foreground/20",
   perigo:
@@ -53,7 +53,7 @@ export function Segmentado<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex rounded-lg bg-muted p-1",
+        "inline-flex rounded-[10px] bg-foreground/[0.06] p-[3px]",
         cheio ? "flex w-full" : "w-fit",
         className
       )}
@@ -70,7 +70,7 @@ export function Segmentado<T extends string>({
             aria-checked={ativa}
             onClick={() => onChange(opcao.valor)}
             className={cn(
-              "inline-flex items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+              "inline-flex items-center justify-center gap-1.5 rounded-[7px] font-medium whitespace-nowrap transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
               tamanho === "sm" && "h-7 px-2.5 text-xs",
               tamanho === "md" && "h-8 px-3 text-[13px]",
               tamanho === "lg" && "h-10 px-4 text-sm",

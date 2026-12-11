@@ -70,12 +70,12 @@ export default async function ResumoEmbedPage() {
   return (
     <div className="min-h-screen bg-background p-5 text-foreground">
       <div className="mb-4 flex items-center gap-2">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-brand shadow-glow">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand">
           <Scale size={16} className="text-white" />
         </div>
         <div>
           <p className="text-sm font-bold leading-tight">Zeca Aposenta</p>
-          <p className="text-gradient-brand text-xs font-bold tracking-widest uppercase leading-tight">
+          <p className="text-xs font-medium leading-tight text-brand">
             O Terror do INSS
           </p>
         </div>
@@ -112,7 +112,7 @@ export default async function ResumoEmbedPage() {
           <Link
             href="/clientes"
             target="_top"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground shadow-glow transition-colors hover:bg-primary-hover"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
           >
             <Users size={14} />
             Ver clientes

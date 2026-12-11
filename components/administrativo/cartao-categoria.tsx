@@ -82,7 +82,7 @@ export function CartaoCategoria({
           <span className="font-heading text-2xl leading-none font-semibold tabular-nums">
             {total}
           </span>
-          <span className="text-xs leading-tight font-medium tracking-wide text-muted-foreground uppercase">
+          <span className="text-xs leading-tight font-medium text-muted-foreground">
             {total === 1 ? "cliente" : "clientes"}
           </span>
         </span>

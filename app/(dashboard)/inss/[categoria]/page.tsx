@@ -140,7 +140,7 @@ export default function FilaCategoriaPage() {
             <span className="font-heading text-3xl leading-none font-semibold tabular-nums">
               {itens.length}
             </span>
-            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            <span className="text-xs font-medium text-muted-foreground">
               {itens.length === 1 ? "cliente" : "clientes"}
             </span>
           </span>

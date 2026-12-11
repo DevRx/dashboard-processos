@@ -46,10 +46,6 @@ export function BoasVindas({ nome }: { nome: string }) {
 
   return (
     <section className="overflow-hidden rounded-2xl bg-card shadow-card">
-      <span
-        aria-hidden
-        className="block h-1 w-full bg-gradient-to-r from-primary via-brand to-primary"
-      />
       <div className="flex flex-col gap-5 px-5 py-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           <h2 className="font-heading text-2xl leading-tight font-semibold tracking-[-0.01em]">

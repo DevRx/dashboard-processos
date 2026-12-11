@@ -142,7 +142,7 @@ export function Header({
   voltar?: { href: string; rotulo: string }
 }) {
   return (
-    <header className="glass sticky top-0 z-30 flex h-[68px] shrink-0 items-center gap-3 border-b border-border/80 px-4 text-card-foreground md:px-7">
+    <header className="glass sticky top-0 z-30 flex h-[68px] shrink-0 items-center gap-3 border-b border-border px-4 text-foreground md:px-7">
       {voltar && (
         <Link
           href={voltar.href}
@@ -155,7 +155,7 @@ export function Header({
       )}
 
       <div className="min-w-0 flex-1">
-        <h1 className="font-heading truncate text-lg leading-tight font-bold tracking-[-0.015em]">
+        <h1 className="font-heading truncate text-[19px] leading-tight font-semibold tracking-[-0.02em]">
           {title}
         </h1>
         {subtitle && (

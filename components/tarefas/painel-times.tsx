@@ -106,7 +106,7 @@ export function PainelTimes() {
                 cor.cabecalho
               )}
             >
-              <span className="font-heading flex-1 text-xl font-bold tracking-[0.04em] uppercase">
+              <span className="font-heading flex-1 text-xl font-semibold">
                 {TIME_LABEL[time]}
               </span>
               <span className="text-[13px] opacity-90">

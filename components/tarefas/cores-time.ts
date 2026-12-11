@@ -77,9 +77,9 @@ export function paletaDe(setor?: string | null): PaletaTime | null {
 }
 
 /**
- * As cores dos times no menu lateral, que é escuro o tempo todo: um tom
- * acima do quadro (500 em vez de 600) para a cor acender sobre o
- * azul-noite sem perder o nome do time.
+ * As cores dos times no menu lateral. O menu agora é claro, como a
+ * barra lateral do Mac (padrão Apple, 11/12/2026): a amostra é a cor
+ * chapada, sem brilho, e a linha do time aberto ganha um véu da cor.
  */
 export type PaletaMenu = {
   /** Quadradinho do time, ao lado do nome. */
@@ -94,25 +94,25 @@ export type PaletaMenu = {
 
 export const MENU_TIME: Record<TimeTarefa, PaletaMenu> = {
   VERMELHO: {
-    amostra: "bg-red-500 shadow-[0_0_14px_-2px_rgba(239,68,68,0.75)]",
+    amostra: "bg-red-500",
     tinta: "bg-red-500/[0.14]",
     trilho: "border-red-500/45",
     barra: "bg-red-500",
   },
   AZUL: {
-    amostra: "bg-blue-500 shadow-[0_0_14px_-2px_rgba(59,130,246,0.8)]",
+    amostra: "bg-blue-500",
     tinta: "bg-blue-500/[0.16]",
     trilho: "border-blue-500/50",
     barra: "bg-blue-500",
   },
   AMARELO: {
-    amostra: "bg-amber-400 shadow-[0_0_14px_-2px_rgba(251,191,36,0.7)]",
+    amostra: "bg-amber-400",
     tinta: "bg-amber-400/[0.13]",
     trilho: "border-amber-400/45",
     barra: "bg-amber-400",
   },
   ROSA: {
-    amostra: "bg-pink-500 shadow-[0_0_14px_-2px_rgba(236,72,153,0.75)]",
+    amostra: "bg-pink-500",
     tinta: "bg-pink-500/[0.15]",
     trilho: "border-pink-500/45",
     barra: "bg-pink-500",

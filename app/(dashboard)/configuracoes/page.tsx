@@ -38,7 +38,6 @@ export default async function ConfiguracoesPage() {
   return (
     <Pagina titulo="Configurações" subtitulo="Seu perfil, a aparência do sistema e a equipe">
       <section className="overflow-hidden rounded-2xl bg-card shadow-card">
-        <span aria-hidden className="block h-1 w-full bg-gradient-to-r from-primary via-brand to-primary" />
         <div className="flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center">
           <Avatar nome={session?.name} tamanho="xl" />
           <div className="min-w-0 flex-1">

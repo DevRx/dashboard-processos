@@ -28,7 +28,7 @@ function Campo({
 }) {
   return (
     <div className={cn("min-w-0", className)}>
-      <p className="text-xs font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+      <p className="text-xs font-semibold text-muted-foreground">
         {rotulo}
       </p>
       <div className="mt-1 text-[13px] leading-snug">{children}</div>
@@ -245,7 +245,7 @@ export function FichaClienteAdministrativa({
       </div>
 
       <div className="mt-4">
-        <p className="text-xs font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+        <p className="text-xs font-semibold text-muted-foreground">
           Comentários
         </p>
         <textarea

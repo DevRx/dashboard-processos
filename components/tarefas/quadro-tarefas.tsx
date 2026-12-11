@@ -298,7 +298,7 @@ export function QuadroTarefas() {
                   cor.cabecalho
                 )}
               >
-                <h3 className="font-heading flex-1 truncate text-[15px] leading-tight font-bold tracking-[0.08em] uppercase">
+                <h3 className="font-heading flex-1 truncate text-[15px] leading-tight font-semibold">
                   {TIME_LABEL[time]}
                 </h3>
                 <button
@@ -416,7 +416,7 @@ export function QuadroTarefas() {
           um time pelo menu "Trocar time". */}
       {porTime.semTime.length > 0 && (
         <section className="rounded-2xl bg-muted/40 p-3 shadow-card">
-          <h3 className="mb-2 text-xs font-bold tracking-wide text-muted-foreground uppercase">
+          <h3 className="mb-2 text-xs font-semibold text-muted-foreground">
             {`Fora dos quatro times — ${porTime.semTime.length} a classificar`}
           </h3>
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -438,7 +438,7 @@ export function QuadroTarefas() {
 
       {buscando && comConcluidas && concluidasEncontradas.length > 0 ? (
         <section className="rounded-2xl bg-muted/40 p-3 shadow-card">
-          <h3 className="mb-2 text-xs font-bold tracking-wide text-muted-foreground uppercase">
+          <h3 className="mb-2 text-xs font-semibold text-muted-foreground">
             Concluídas que batem com a busca — {concluidasEncontradas.length}
           </h3>
           <ul className="grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">

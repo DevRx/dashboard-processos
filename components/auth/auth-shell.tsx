@@ -198,7 +198,7 @@ export function AuthShell({
   const conteudoMarca = (
     <>
       <span
-        className="lema-marca relative flex size-11 items-center justify-center rounded-2xl bg-gradient-brand shadow-[0_10px_30px_-10px_rgba(219,39,119,0.9)] ring-1 ring-white/25 ring-inset"
+        className="lema-marca relative flex size-11 items-center justify-center rounded-[13px] bg-brand"
         style={atraso(RITMO.anelMarca)}
       >
         <Scale size={22} strokeWidth={2.1} />
@@ -207,7 +207,7 @@ export function AuthShell({
         <span className="font-heading block text-lg leading-tight font-bold">
           Zeca Aposenta
         </span>
-        <span className="block text-xs leading-tight font-semibold tracking-[0.2em] text-white/50 uppercase">
+        <span className="block text-[13px] leading-tight font-medium text-white/60">
           O Terror do INSS
         </span>
       </span>
@@ -219,25 +219,13 @@ export function AuthShell({
       {/* Painel da marca */}
       <aside
         style={vars({ "--lema-escala": String(ESCALA) })}
-        className="lema-painel relative hidden w-[46%] max-w-[640px] shrink-0 overflow-hidden bg-[#0c1425] text-white lg:flex lg:flex-col">
+        className="lema-painel relative hidden w-[46%] max-w-[640px] shrink-0 overflow-hidden bg-[#0d2227] text-white lg:flex lg:flex-col">
         {/* Antes de qualquer elemento animado, para valer no primeiro paint. */}
         <ScriptInline html={SCRIPT_LEMA_PRONTO} />
 
-        <div
-          aria-hidden
-          className="absolute inset-0 bg-[radial-gradient(800px_500px_at_-10%_-10%,rgba(124,159,240,0.35),transparent_60%),radial-gradient(700px_500px_at_110%_110%,rgba(219,39,119,0.35),transparent_60%)]"
-        />
-        <div aria-hidden className="bg-grid absolute inset-0 opacity-60 [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" />
-
-        {/* Formas flutuantes */}
-        <div
-          aria-hidden
-          className="animate-float absolute top-[18%] right-[-60px] size-64 rounded-full bg-gradient-to-br from-pink-500/40 to-violet-600/30 blur-3xl"
-        />
-        <div
-          aria-hidden
-          className="animate-float absolute bottom-[10%] left-[-80px] size-72 rounded-full bg-gradient-to-tr from-blue-500/30 to-cyan-400/20 blur-3xl [animation-delay:-3s]"
-        />
+        {/* Painel chapado no petróleo do escritório: sem luzes, grade nem
+            formas flutuando (padrão Apple, 11/12/2026). O lema animado
+            continua sendo o único movimento da tela. */}
 
         <div className="relative flex flex-1 flex-col justify-between p-10 xl:p-14">
           {naTelaDeLogin ? (
@@ -250,10 +238,10 @@ export function AuthShell({
 
           <div className="max-w-md">
             <p
-              className="lema-entra mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold tracking-wide text-white/80 uppercase backdrop-blur"
+              className="lema-entra mb-5 inline-flex items-center gap-2 rounded-full bg-white/[0.08] px-3 py-1 text-[13px] font-medium text-white/80"
               style={atraso(RITMO.selo)}
             >
-              <span className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_2px_rgba(52,211,153,0.7)]" />
+              <span className="size-1.5 rounded-full bg-brand" />
               Gestão previdenciária
             </p>
 
@@ -277,7 +265,7 @@ export function AuthShell({
                     className="lema-entra flex items-start gap-3.5"
                     style={atraso(RITMO.destaques + i * RITMO.entreDestaques)}
                   >
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-white/12 bg-white/6 text-white/90 backdrop-blur">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-white/[0.08] text-white/90">
                       <Icone size={17} strokeWidth={1.9} />
                     </span>
                     <span>
@@ -305,14 +293,14 @@ export function AuthShell({
         <div className="w-full max-w-[420px]">
           {/* Marca compacta, só quando o painel está escondido. */}
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-gradient-brand text-white shadow-glow">
+            <span className="flex size-10 items-center justify-center rounded-[11px] bg-brand text-white">
               <Scale size={19} strokeWidth={2.1} />
             </span>
             <span>
               <span className="font-heading block text-[15px] leading-tight font-bold">
                 Zeca Aposenta
               </span>
-              <span className="block text-xs leading-tight font-semibold tracking-[0.2em] text-muted-foreground uppercase">
+              <span className="block text-[13px] leading-tight font-medium text-muted-foreground">
                 O Terror do INSS
               </span>
             </span>

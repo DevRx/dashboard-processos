@@ -142,10 +142,6 @@ export default function JudicialPage() {
       <AbasJudicial />
 
       <section className="overflow-hidden rounded-xl bg-card shadow-card">
-        <span
-          aria-hidden
-          className="block h-1 w-full bg-gradient-to-r from-slate-500 via-blue-600 to-violet-600"
-        />
         <div className="flex flex-wrap items-center gap-x-6 gap-y-4 px-5 py-4">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
             <Scale size={24} strokeWidth={1.9} />
@@ -167,7 +163,7 @@ export default function JudicialPage() {
               <span className="font-heading text-xl leading-none font-semibold tabular-nums">
                 {itens.length}
               </span>
-              <span className="text-xs leading-tight font-semibold tracking-wide uppercase">
+              <span className="text-xs leading-tight font-semibold">
                 ações
               </span>
             </div>
@@ -177,7 +173,7 @@ export default function JudicialPage() {
                 <span className="font-heading text-xl leading-none font-semibold tabular-nums">
                   {semNumero}
                 </span>
-                <span className="text-xs leading-tight font-semibold tracking-wide uppercase">
+                <span className="text-xs leading-tight font-semibold">
                   sem
                   <br />
                   número CNJ
@@ -194,7 +190,7 @@ export default function JudicialPage() {
       >
         <div className="flex items-center gap-2.5 rounded-lg bg-yellow-400 px-3.5 py-2 text-yellow-950">
           <span className="font-heading text-xl leading-none font-semibold tabular-nums">{ativos.length}</span>
-          <span className="text-xs leading-tight font-semibold tracking-wide uppercase">
+          <span className="text-xs leading-tight font-semibold">
             processos
             <br />
             ativos
@@ -205,7 +201,7 @@ export default function JudicialPage() {
             key={r}
             className="flex items-center gap-2 rounded-lg bg-card px-3.5 py-2 shadow-card ring-1 ring-yellow-300/60 dark:ring-yellow-800"
           >
-            <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{REGIAO_LABEL[r]}</span>
+            <span className="text-xs font-semibold text-muted-foreground">{REGIAO_LABEL[r]}</span>
             <span className="font-heading text-lg leading-none font-semibold tabular-nums">{porRegiao[r]}</span>
           </div>
         ))}

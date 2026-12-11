@@ -220,7 +220,7 @@ export function QuadroKanbanAdministrativo({
                   />
                   <h3
                     className={cn(
-                      "font-heading min-w-0 flex-1 text-xs leading-[1.25] font-bold tracking-[0.02em] uppercase",
+                      "font-heading min-w-0 flex-1 text-xs leading-[1.25] font-semibold",
                       tinta.texto
                     )}
                   >
@@ -282,7 +282,7 @@ export function QuadroKanbanAdministrativo({
           aria-label={`A classificar — ${aClassificar.length} cliente(s)`}
           className="mt-3 rounded-xl bg-muted/40 p-3 shadow-card ring-inset"
         >
-          <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold tracking-wide text-muted-foreground uppercase">
+          <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
             <CircleDashed size={13} strokeWidth={2} />
             A classificar — {aClassificar.length}{" "}
             {aClassificar.length === 1 ? "cliente" : "clientes"} sem benefício

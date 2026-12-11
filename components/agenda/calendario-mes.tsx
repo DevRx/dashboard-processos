@@ -143,7 +143,7 @@ export function CalendarioMes({
           {DIAS_SEMANA.map((d, i) => (
             <span
               key={d}
-              className="text-center text-xs font-bold tracking-wide text-muted-foreground uppercase"
+              className="text-center text-xs font-semibold text-muted-foreground"
             >
               <span className="hidden sm:inline">{d}</span>
               <span className="sm:hidden">{DIAS_SEMANA_CURTO[i]}</span>

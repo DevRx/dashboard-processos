@@ -19,14 +19,14 @@ function Miniatura({ escuro, className }: { escuro: boolean; className?: string 
   return (
     <span
       aria-hidden
-      className={cn("flex h-24 gap-1.5 p-2.5", escuro ? "bg-[#0d1117]" : "bg-[#f7f8fa]", className)}
+      className={cn("flex h-24 gap-1.5 p-2.5", escuro ? "bg-[#16121b]" : "bg-[#faf6f2]", className)}
     >
-      <span className={cn("w-8 shrink-0 rounded", escuro ? "bg-[#0b1016]" : "bg-[#131a21]")} />
+      <span className={cn("w-8 shrink-0 rounded-md", escuro ? "bg-[#1b1720]" : "bg-[#f3eee8] ring-1 ring-black/5")} />
       <span className="flex flex-1 flex-col gap-1.5">
-        <span className={cn("h-3 rounded", escuro ? "bg-[#141a21]" : "bg-white")} />
+        <span className={cn("h-3 rounded-md", escuro ? "bg-[#1f1a24]" : "bg-white")} />
         <span className="flex flex-1 gap-1.5">
-          <span className={cn("flex-1 rounded", escuro ? "bg-[#141a21]" : "bg-white")} />
-          <span className={cn("flex-1 rounded", escuro ? "bg-[#141a21]" : "bg-white")} />
+          <span className={cn("flex-1 rounded-md", escuro ? "bg-[#1f1a24]" : "bg-white")} />
+          <span className={cn("flex-1 rounded-md", escuro ? "bg-[#1f1a24]" : "bg-white")} />
         </span>
       </span>
     </span>

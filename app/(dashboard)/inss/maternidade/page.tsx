@@ -117,7 +117,7 @@ export default function MaternidadePage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] text-sm">
               <thead>
-                <tr className="border-b border-border text-left text-xs tracking-wide text-muted-foreground uppercase">
+                <tr className="border-b border-border text-left text-xs text-muted-foreground">
                   <th className="py-2 pr-3 font-medium">Segurada</th>
                   <th className="py-2 pr-3 font-medium">Fato gerador</th>
                   <th className="py-2 pr-3 font-medium">Categoria</th>

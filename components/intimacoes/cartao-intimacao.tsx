@@ -118,7 +118,7 @@ function LeituraIA({
   return (
     <div className="border-t border-foreground/5 bg-accent/40 px-3.5 py-2.5">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="inline-flex items-center gap-1 text-xs font-bold tracking-wide text-primary uppercase dark:text-blue-400">
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
           <Sparkles size={11} />
           Leitura por IA
         </span>
@@ -391,7 +391,7 @@ export function CartaoIntimacao({
       {/* Direcionar é o gesto mais repetido da triagem: fica numa
           linha própria, sem menu e sem formulário. */}
       <div className="flex flex-wrap items-center gap-1.5 border-t border-foreground/5 px-3.5 py-2">
-        <span className="mr-0.5 inline-flex items-center gap-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        <span className="mr-0.5 inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground">
           <UserCheck size={12} />
           Time
         </span>
@@ -477,7 +477,7 @@ export function CartaoIntimacao({
       {formAberto && !intimacao.tarefa_id && (
         <div className="animate-in fade-in slide-in-from-top-1 flex flex-wrap items-end gap-2 border-t border-foreground/5 bg-muted/40 px-3.5 py-2.5 duration-150">
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            <span className="text-xs font-semibold text-muted-foreground">
               Prazo
             </span>
             <Input
@@ -489,7 +489,7 @@ export function CartaoIntimacao({
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            <span className="text-xs font-semibold text-muted-foreground">
               Responsável
             </span>
             <select
@@ -507,7 +507,7 @@ export function CartaoIntimacao({
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            <span className="text-xs font-semibold text-muted-foreground">
               Time
             </span>
             <select

@@ -560,10 +560,6 @@ export default function IntimacoesPage() {
       <AbasJudicial pendentes={pendentes.length} />
 
       <section className="overflow-hidden rounded-xl bg-card shadow-card">
-        <span
-          aria-hidden
-          className="block h-1 w-full bg-gradient-to-r from-amber-500 via-red-600 to-violet-600"
-        />
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
             <Bell size={24} strokeWidth={1.9} />
@@ -615,7 +611,7 @@ export default function IntimacoesPage() {
 
           <div className="flex shrink-0 items-end gap-2">
             <label className="flex flex-col gap-1">
-              <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              <span className="text-xs font-semibold text-muted-foreground">
                 OAB
               </span>
               <div className="flex gap-1">

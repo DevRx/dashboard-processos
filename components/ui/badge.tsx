@@ -24,7 +24,7 @@ const VARIANTES: Record<BadgeVariant, string> = {
   default: "border-transparent bg-primary text-primary-foreground",
   secondary: "border-transparent bg-secondary text-secondary-foreground",
   destructive: "border-transparent bg-status-danger text-status-danger-foreground",
-  outline: "border-border bg-card text-foreground/80",
+  outline: "border-transparent bg-foreground/[0.06] text-foreground/80",
   ghost: "border-transparent bg-transparent text-foreground/80",
   link: "border-transparent bg-transparent p-0 text-primary underline",
   success: "border-transparent bg-status-success text-status-success-foreground",
@@ -43,7 +43,7 @@ function Badge({
     <span
       data-slot="badge"
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap [&_svg]:size-3 [&_svg]:shrink-0",
+        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap [&_svg]:size-3 [&_svg]:shrink-0",
         VARIANTES[variant],
         className
       )}

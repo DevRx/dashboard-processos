@@ -95,7 +95,7 @@ export function Flutuante({
       aria-label={rotulo}
       style={{ top: 0, left: 0, width: largura, visibility: "hidden" }}
       className={cn(
-        "animate-in fade-in zoom-in-95 fixed z-[70] overflow-y-auto rounded-xl bg-popover p-1.5 text-popover-foreground shadow-float ring-1 ring-foreground/10 duration-100 motion-reduce:animate-none",
+        "animate-in fade-in zoom-in-95 fixed z-[70] overflow-y-auto rounded-xl bg-popover p-1.5 text-popover-foreground shadow-float duration-100 motion-reduce:animate-none",
         className
       )}
     >

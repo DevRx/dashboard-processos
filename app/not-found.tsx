@@ -8,7 +8,7 @@ export default function NotFound() {
         <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
           <Compass size={26} strokeWidth={1.9} />
         </span>
-        <p className="font-heading mt-6 text-[13px] font-bold tracking-[0.18em] text-muted-foreground uppercase">
+        <p className="font-heading mt-6 text-[13px] font-semibold text-muted-foreground">
           Erro 404
         </p>
         <h2 className="font-heading mt-1 text-2xl leading-tight font-bold tracking-[-0.02em]">
@@ -20,7 +20,7 @@ export default function NotFound() {
         </p>
         <Link
           href="/"
-          className="mt-7 inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-glow transition-colors hover:bg-primary-hover"
+          className="mt-7 inline-flex h-10 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
         >
           <ArrowLeft size={16} />
           Voltar ao início

@@ -123,7 +123,7 @@ export default function MapaPage() {
             <p className="font-heading text-xl leading-none font-semibold tabular-nums">
               {porMunicipio.length}
             </p>
-            <p className="text-xs tracking-wide text-muted-foreground uppercase">
+            <p className="text-xs text-muted-foreground">
               cidades atendidas
             </p>
           </div>
@@ -135,7 +135,7 @@ export default function MapaPage() {
             <p className="font-heading text-xl leading-none font-semibold tabular-nums">
               {clientes.length}
             </p>
-            <p className="text-xs tracking-wide text-muted-foreground uppercase">
+            <p className="text-xs text-muted-foreground">
               clientes no mapa · {totalAbertos} em aberto
             </p>
           </div>
@@ -147,7 +147,7 @@ export default function MapaPage() {
             <p className="font-heading text-xl leading-none font-semibold tabular-nums">
               {semLocalizacao.length}
             </p>
-            <p className="text-xs tracking-wide text-muted-foreground uppercase">
+            <p className="text-xs text-muted-foreground">
               sem localização
             </p>
           </div>

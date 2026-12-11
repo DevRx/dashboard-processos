@@ -249,7 +249,7 @@ export function DocumentosCliente({
 
         {porCategoria.map((grupo) => (
           <div key={grupo.categoria}>
-            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            <p className="text-xs font-medium text-muted-foreground">
               {CATEGORIA_DOCUMENTO_LABELS[grupo.categoria]}
             </p>
             <ul className="mt-0.5 space-y-0.5 text-sm">

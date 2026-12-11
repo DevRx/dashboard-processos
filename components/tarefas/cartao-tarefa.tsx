@@ -180,7 +180,7 @@ export function CartaoTarefa({
             className={cn(
               "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold",
               responsavel
-                ? "bg-gradient-brand text-white shadow-[0_3px_10px_-3px_rgba(219,39,119,0.6)]"
+                ? "bg-primary text-primary-foreground"
                 : "bg-muted text-muted-foreground"
             )}
           >

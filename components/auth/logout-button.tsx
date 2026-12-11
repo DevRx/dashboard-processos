@@ -38,7 +38,7 @@ export function LogoutButton({
       disabled={loading}
       title="Sair"
       className={cn(
-        "flex h-9.5 w-full items-center justify-start gap-2.5 rounded-lg text-[13px] font-medium text-sidebar-foreground/55 transition-colors duration-150 outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring/70 disabled:opacity-50",
+        "flex h-9.5 w-full items-center justify-start gap-2.5 rounded-[10px] text-[13px] font-medium text-sidebar-foreground/65 transition-colors duration-150 outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-[3px] focus-visible:ring-sidebar-ring/45 disabled:opacity-50",
         className
       )}
     >

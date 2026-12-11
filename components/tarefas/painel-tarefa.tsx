@@ -42,11 +42,12 @@ import {
  * A tarefa aberta (redesenhada em 11/12/2026, pedido do Zeca).
  *
  * Em cima, a Tese do Caso: a parte pétrea — nome, nascimento, CPF,
- * senha do INSS, a tese e a análise. Só o Claude escreve; aqui ninguém
- * edita. Embaixo, duas abas:
+ * senha do INSS, a tese e a análise (só o Claude escreve) e, por fim,
+ * os relatos do cliente (o texto da tarefa, como vinha do TickTick):
+ * o Zeca pôs os relatos aqui porque também não mudam (11/12/2026).
+ * Aqui ninguém edita. Embaixo, duas abas:
  *
- *  - Sobre o caso: o link do Drive, os relatos do cliente (o texto da
- *    tarefa, como vinha do TickTick) e os comentários da equipe. O
+ *  - Sobre o caso: o link do Drive e os comentários da equipe. O
  *    comentário substitui a dúvida: é da própria tarefa, não abre
  *    subtarefa, e quem escreveu pode editar ou excluir.
  *  - Histórico: tudo o que mudou, quem mudou e quando, até a tarefa
@@ -200,10 +201,12 @@ function Dado({ rotulo, children }: { rotulo: string; children: React.ReactNode 
 function TeseDoCasoBloco({
   tese,
   analise,
+  relatos,
   carregando,
 }: {
   tese: TeseDoCaso | null
   analise: Analise | null
+  relatos: string
   carregando: boolean
 }) {
   const falta = <span className="text-muted-foreground">—</span>
@@ -219,7 +222,7 @@ function TeseDoCasoBloco({
           <Lock size={13} aria-hidden className="shrink-0 text-muted-foreground" />
           Tese do Caso
         </h3>
-        <p className="text-xs text-muted-foreground">Só o Claude escreve aqui</p>
+        <p className="text-xs text-muted-foreground">Dados e tese: só o Claude escreve</p>
       </div>
 
       {carregando && vazia ? (
@@ -244,6 +247,12 @@ function TeseDoCasoBloco({
             <Dado rotulo="Senha do INSS">{tese?.senhaInss ? <Senha senha={tese.senhaInss} /> : falta}</Dado>
           </dl>
 
+          {vazia ? (
+            <p className="mt-2 text-xs text-muted-foreground">
+              O Claude ainda não escreveu a tese deste caso. Ele preenche quando analisa os documentos no Drive.
+            </p>
+          ) : null}
+
           {tese?.tese ? (
             <div className="mt-3 border-t border-foreground/[0.08] pt-2.5">
               <p className="text-xs text-muted-foreground">A tese</p>
@@ -261,13 +270,27 @@ function TeseDoCasoBloco({
             </div>
           ) : null}
 
-          {vazia ? (
-            <p className="mt-2 text-xs text-muted-foreground">
-              O Claude ainda não escreveu a tese deste caso. Ele preenche quando analisa os documentos no Drive.
-            </p>
-          ) : null}
         </>
       )}
+
+      {/* Os relatos vêm do texto da tarefa, não da busca: aparecem já,
+          mesmo enquanto o resto carrega. */}
+      <div className="mt-3 border-t border-foreground/[0.08] pt-2.5">
+        <p id="relatos-do-cliente" className="text-xs text-muted-foreground">
+          Relatos do cliente
+        </p>
+        {relatos ? (
+          <div
+            tabIndex={0}
+            aria-labelledby="relatos-do-cliente"
+            className="mt-1 max-h-64 overflow-y-auto rounded-sm text-[13px] leading-relaxed break-words whitespace-pre-wrap outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            {relatos}
+          </div>
+        ) : (
+          <p className="mt-1 text-[13px] text-muted-foreground">Nada escrito na tarefa.</p>
+        )}
+      </div>
     </section>
   )
 }
@@ -675,7 +698,7 @@ function ConteudoPainel({
         </DialogDescription>
       ) : null}
 
-      <TeseDoCasoBloco tese={dados?.tese ?? null} analise={analise} carregando={carregando} />
+      <TeseDoCasoBloco tese={dados?.tese ?? null} analise={analise} relatos={relatos} carregando={carregando} />
 
       <div role="tablist" aria-label="Partes da tarefa" className="flex border-b border-border">
         <Aba ativa={aba === "caso"} onClick={() => setAba("caso")} controla={idCaso} contagem={dados?.comentarios.length}>
@@ -721,19 +744,6 @@ function ConteudoPainel({
             gravado={dados?.linkDriveGravado ?? false}
             onSalvar={(linkDrive) => depois(() => enviar(base, "PATCH", { linkDrive }))}
           />
-
-          <section aria-labelledby={`${idCaso}-relatos`}>
-            <h3 id={`${idCaso}-relatos`} className="text-sm font-semibold">
-              Relatos do cliente
-            </h3>
-            {relatos ? (
-              <div className="mt-1.5 max-h-72 overflow-y-auto rounded-lg bg-muted/50 px-3 py-2.5 text-[13px] leading-relaxed break-words whitespace-pre-wrap">
-                {relatos}
-              </div>
-            ) : (
-              <p className="mt-1 text-xs text-muted-foreground">Nada escrito ainda. O que o cliente contar pode entrar nos comentários abaixo.</p>
-            )}
-          </section>
 
           {dados && dados.duvidasAbertas.length > 0 ? (
             <section aria-labelledby={`${idCaso}-duvidas`}>

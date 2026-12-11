@@ -88,7 +88,7 @@ function Dado({
         <Icone size={17} strokeWidth={1.9} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        <span className="block text-xs font-semibold text-muted-foreground">
           {rotulo}
         </span>
         {href && !vazio ? <a href={href}>{conteudo}</a> : conteudo}
@@ -252,7 +252,6 @@ export default function ClienteDetalhe() {
     >
       {/* Cabeçalho da pessoa: quem é, o que busca, como falar com ela. */}
       <section className="overflow-hidden rounded-2xl bg-card shadow-card">
-        <span aria-hidden className="block h-1 w-full bg-gradient-to-r from-primary via-brand to-primary" />
         <div className="flex flex-col gap-5 p-5 md:flex-row md:items-start">
           <Avatar nome={cliente.nome} tamanho="xl" className="ring-4 ring-background" />
 
@@ -374,25 +373,25 @@ export default function ClienteDetalhe() {
                     <dl className="mt-3 grid gap-x-4 gap-y-2 text-[13px] sm:grid-cols-2">
                       {processo.numero && (
                         <div>
-                          <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Número CNJ</dt>
+                          <dt className="text-xs font-semibold text-muted-foreground">Número CNJ</dt>
                           <dd className="font-mono tabular-nums">{processo.numero}</dd>
                         </div>
                       )}
                       {processo.protocoloInss && (
                         <div>
-                          <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Protocolo INSS</dt>
+                          <dt className="text-xs font-semibold text-muted-foreground">Protocolo INSS</dt>
                           <dd className="font-mono tabular-nums">{processo.protocoloInss}</dd>
                         </div>
                       )}
                       {processo.numeroBeneficio && (
                         <div>
-                          <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">NB</dt>
+                          <dt className="text-xs font-semibold text-muted-foreground">NB</dt>
                           <dd className="font-mono tabular-nums">{processo.numeroBeneficio}</dd>
                         </div>
                       )}
                       {responsavel && (
                         <div>
-                          <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Responsável</dt>
+                          <dt className="text-xs font-semibold text-muted-foreground">Responsável</dt>
                           <dd className="flex items-center gap-1.5">
                             <Avatar nome={responsavel} tamanho="xs" />
                             {responsavel}
@@ -401,13 +400,13 @@ export default function ClienteDetalhe() {
                       )}
                       {processo.dataEntrada && (
                         <div>
-                          <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Entrada</dt>
+                          <dt className="text-xs font-semibold text-muted-foreground">Entrada</dt>
                           <dd className="font-mono tabular-nums">{formatarData(processo.dataEntrada)}</dd>
                         </div>
                       )}
                       {processo.prazo && dias !== null && (
                         <div>
-                          <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Prazo</dt>
+                          <dt className="text-xs font-semibold text-muted-foreground">Prazo</dt>
                           <dd
                             className={cn(
                               "font-mono tabular-nums",
@@ -422,13 +421,13 @@ export default function ClienteDetalhe() {
                       )}
                       {(processo.tribunal || processo.vara) && (
                         <div className="sm:col-span-2">
-                          <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Onde corre</dt>
+                          <dt className="text-xs font-semibold text-muted-foreground">Onde corre</dt>
                           <dd>{[processo.tribunal, processo.vara].filter(Boolean).join(" · ")}</dd>
                         </div>
                       )}
                       {processo.observacoes && (
                         <div className="sm:col-span-2">
-                          <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Observações</dt>
+                          <dt className="text-xs font-semibold text-muted-foreground">Observações</dt>
                           <dd className="leading-relaxed text-foreground/85">{processo.observacoes}</dd>
                         </div>
                       )}

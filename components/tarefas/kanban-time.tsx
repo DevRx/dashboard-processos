@@ -142,8 +142,11 @@ function Pessoas({ grupo, usuarios, eu }: { grupo: Grupo; usuarios: Usuario[]; e
               key={a.id}
               title={`${nome(a.responsavelId) ?? "?"} — parte em aberto`}
               className={cn(
-                "flex size-7 items-center justify-center rounded-full text-xs font-semibold text-white",
-                a.responsavelId === eu ? "bg-gradient-brand" : "bg-slate-500 dark:bg-slate-600"
+                "flex size-7 items-center justify-center rounded-full text-xs font-semibold",
+                // A minha parte em petróleo; a dos outros, no monograma cinza.
+                a.responsavelId === eu
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-[#e6dfd8] text-[#3c3640] dark:bg-white/[0.14] dark:text-[#e4dee6]"
               )}
             >
               {iniciais(nome(a.responsavelId) ?? "?")}
@@ -603,7 +606,7 @@ function CartaoKanban({
         onAbrir()
       }}
       className={cn(
-        "group relative cursor-pointer rounded-xl border-l-[3px] bg-card p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-foreground/[0.06] transition-[box-shadow] [contain-intrinsic-size:auto_92px] [content-visibility:auto] hover:shadow-card",
+        "group relative cursor-pointer rounded-xl border-l-[3px] bg-card p-2.5 shadow-card transition-[box-shadow] [contain-intrinsic-size:auto_92px] [content-visibility:auto] hover:shadow-float",
         CORES_TIME[grupo.setor].borda
       )}
     >
@@ -1165,7 +1168,7 @@ export function KanbanTime({
                 aria-label={`Coluna ${coluna.rotulo ? `${coluna.rotulo} ` : ""}${coluna.titulo}`}
                 style={{ scrollSnapAlign: "start" }}
                 className={cn(
-                  "flex max-h-[calc(100dvh-236px)] min-h-[200px] w-[84vw] max-w-[320px] shrink-0 flex-col rounded-2xl bg-muted/55 ring-1 ring-foreground/[0.04] sm:w-[300px] md:max-h-[calc(100dvh-200px)]"
+                  "flex max-h-[calc(100dvh-236px)] min-h-[200px] w-[84vw] max-w-[320px] shrink-0 flex-col rounded-2xl bg-foreground/[0.035] sm:w-[300px] md:max-h-[calc(100dvh-200px)]"
                 )}
               >
                 <header className="flex items-center gap-1.5 rounded-t-2xl px-3 pt-3 pb-2">
@@ -1174,7 +1177,7 @@ export function KanbanTime({
                     {coluna.rotulo ? (
                       <p className="text-xs leading-none font-semibold text-muted-foreground">{coluna.rotulo}</p>
                     ) : null}
-                    <h3 title={coluna.titulo} className="truncate text-[15px] leading-tight font-bold">{coluna.titulo}</h3>
+                    <h3 title={coluna.titulo} className="truncate text-[15px] leading-tight font-semibold">{coluna.titulo}</h3>
                   </div>
                   <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold text-muted-foreground tabular-nums">{lista.length}</span>
                   <RegraDaColuna coluna={coluna} />

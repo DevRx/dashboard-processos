@@ -510,7 +510,7 @@ export function QuadroJudicial({
             <div className="flex items-center gap-2">
               <h3
                 className={cn(
-                  "font-heading flex-1 truncate text-[13px] leading-tight font-bold tracking-wide uppercase",
+                  "font-heading flex-1 truncate text-[13px] leading-tight font-semibold",
                   tinta.texto
                 )}
               >

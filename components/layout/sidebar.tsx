@@ -134,15 +134,15 @@ function Marca({ trilho }: { trilho: boolean }) {
         trilho ? "justify-center px-2 xl:justify-start xl:px-6" : "px-6"
       )}
     >
-      <div className="relative flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-brand shadow-[0_6px_16px_-6px_rgba(219,39,119,0.7)]">
+      {/* A marca é o único rosa do menu: chapado, sem brilho (padrão Apple). */}
+      <div className="flex size-10 shrink-0 items-center justify-center rounded-[11px] bg-brand">
         <Scale size={20} strokeWidth={2.1} className="text-white" />
-        <span aria-hidden className="absolute inset-0 rounded-xl ring-1 ring-white/25 ring-inset" />
       </div>
       <div className={cn("min-w-0", trilho && "hidden xl:block")}>
         <p className="font-heading truncate text-base leading-tight font-bold tracking-[-0.01em] text-sidebar-foreground">
           Zeca Aposenta
         </p>
-        <p className="truncate text-xs leading-tight font-medium text-sidebar-foreground/45">
+        <p className="truncate text-xs leading-tight font-medium text-sidebar-foreground/60">
           O Terror do INSS
         </p>
       </div>
@@ -186,7 +186,7 @@ function Seta({
       aria-label={`${aberto ? "Ocultar" : "Mostrar"} as opções de ${nome}`}
       title={`${aberto ? "Ocultar" : "Mostrar"} as opções de ${nome}`}
       className={cn(
-        "mr-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-sidebar-foreground/45 transition-colors duration-150 outline-none hover:bg-white/10 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring/70",
+        "mr-1 flex size-9 shrink-0 items-center justify-center rounded-full text-sidebar-foreground/55 transition-colors duration-150 outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring/70",
         trilho && "hidden xl:flex"
       )}
     >
@@ -224,13 +224,10 @@ function ItemTime({ item, trilho, pathname, onNavegar }: { item: MenuItem; trilh
   return (
     <div
       className={cn(
-        "relative flex items-center rounded-xl transition-colors duration-150",
-        dentro ? cor.tinta : "hover:bg-white/[0.06]"
+        "relative flex items-center rounded-[10px] transition-colors duration-150",
+        dentro ? cor.tinta : "hover:bg-sidebar-accent"
       )}
     >
-      {dentro ? (
-        <span aria-hidden className={cn("absolute top-2 bottom-2 left-0 w-1 rounded-r-full", cor.barra, trilho && "hidden xl:block")} />
-      ) : null}
       <Link
         href={item.href}
         prefetch={false}
@@ -238,12 +235,12 @@ function ItemTime({ item, trilho, pathname, onNavegar }: { item: MenuItem; trilh
         aria-current={dentro ? "page" : undefined}
         title={trilho ? `Time ${item.name}` : undefined}
         className={cn(
-          "flex h-11 min-w-0 flex-1 items-center gap-3 rounded-xl text-[15px] tracking-[-0.005em] outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring/70",
+          "flex h-11 min-w-0 flex-1 items-center gap-3 rounded-[10px] text-[15px] tracking-[-0.01em] outline-none focus-visible:ring-[3px] focus-visible:ring-sidebar-ring/45",
           trilho ? "justify-center px-0 xl:justify-start xl:px-4" : "px-4",
-          dentro ? "font-bold text-white" : "font-semibold text-sidebar-foreground/80 hover:text-white"
+          dentro ? "font-semibold text-sidebar-foreground" : "font-medium text-sidebar-foreground/80 hover:text-sidebar-foreground"
         )}
       >
-        <span aria-hidden className={cn("size-4 shrink-0 rounded-[5px] ring-1 ring-white/20 ring-inset", cor.amostra)} />
+        <span aria-hidden className={cn("size-3.5 shrink-0 rounded-[4px]", cor.amostra)} />
         <span className={cn("truncate", trilho && "hidden xl:inline")}>{item.name}</span>
       </Link>
     </div>
@@ -273,38 +270,29 @@ function ItemNavegacao({
   const idGaveta = `submenu-${item.href.replace(/\W/g, "") || "raiz"}`
 
   const classe = cn(
-    "group relative flex min-w-0 items-center gap-3 rounded-xl",
+    "group relative flex min-w-0 items-center gap-3 rounded-[10px]",
     // Na linha com a seta, o link divide a largura; sozinho, ocupa a
     // linha inteira — com flex-1 numa coluna ele encolhia de altura.
     temFilhos ? "flex-1" : "w-full shrink-0",
-    "tracking-[-0.005em] transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring/70",
+    "tracking-[-0.01em] transition-colors duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-sidebar-ring/45",
     filho ? "h-10 px-3 text-sm" : "h-11 text-[15px]",
     !filho && (trilho ? "justify-center px-0 xl:justify-start xl:px-4" : "px-4"),
     ativo
-      ? "bg-sidebar-accent font-semibold text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06),0_1px_2px_rgba(0,0,0,0.3)]"
+      ? "bg-sidebar-accent font-semibold text-sidebar-foreground"
       : dentro
-        ? "font-semibold text-sidebar-foreground/90 hover:bg-white/[0.06]"
-        : "font-medium text-sidebar-foreground/70 hover:bg-white/[0.06] hover:text-white"
+        ? "font-semibold text-sidebar-foreground hover:bg-sidebar-accent"
+        : "font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground"
   )
 
   const conteudo = (
     <>
-      {ativo && !filho ? (
-        <span
-          aria-hidden
-          className={cn(
-            "absolute top-1/2 left-0 h-6 w-1 -translate-y-1/2 rounded-r-full bg-sidebar-primary shadow-[0_0_12px_2px_rgba(124,159,240,0.55)]",
-            trilho && "hidden xl:block"
-          )}
-        />
-      ) : null}
       <Icon
         size={filho ? 17 : 19}
         strokeWidth={ativo ? 2.1 : 1.8}
         aria-hidden
         className={cn(
           "shrink-0 transition-colors duration-150",
-          ativo ? "text-sidebar-primary" : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground/90"
+          ativo ? "text-sidebar-primary" : "text-sidebar-foreground/55 group-hover:text-sidebar-foreground/90"
         )}
       />
       <span className={cn("truncate", trilho && !filho && "hidden xl:inline")}>{item.name}</span>
@@ -350,7 +338,7 @@ function ItemNavegacao({
         <div
           id={idGaveta}
           className={cn(
-            "animate-in fade-in slide-in-from-top-1 mt-1 mb-2 ml-[25px] flex flex-col gap-0.5 border-l-2 border-white/10 pl-2.5 duration-150 motion-reduce:animate-none",
+            "animate-in fade-in slide-in-from-top-1 mt-1 mb-2 ml-[25px] flex flex-col gap-0.5 border-l border-sidebar-border pl-2.5 duration-150 motion-reduce:animate-none",
             trilho && "hidden xl:flex"
           )}
         >
@@ -376,7 +364,7 @@ function Navegacao({ trilho, onNavegar }: Modo) {
           {grupo.label ? (
             <p
               className={cn(
-                "flex items-center gap-2 px-4 pb-2 text-[13px] leading-none font-semibold text-sidebar-foreground/40",
+                "flex items-center gap-2 px-4 pb-2 text-[13px] leading-none font-semibold text-sidebar-foreground/60",
                 trilho && "hidden xl:flex"
               )}
             >
@@ -417,14 +405,14 @@ function BarraInferior({ onAbrirMenu, menuAberto }: { onAbrirMenu: () => void; m
 
   const classe = (ativo: boolean) =>
     cn(
-      "flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-      ativo ? "bg-sidebar-accent text-sidebar-foreground" : "text-sidebar-foreground/60 active:bg-sidebar-accent/60"
+      "flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-sidebar-ring/45",
+      ativo ? "text-sidebar-primary" : "text-sidebar-foreground/60 active:bg-sidebar-accent"
     )
 
   return (
     <nav
       aria-label="Atalhos"
-      className="fixed inset-x-0 bottom-0 z-40 flex gap-1 border-t border-sidebar-border bg-sidebar px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] md:hidden"
+      className="glass fixed inset-x-0 bottom-0 z-40 flex gap-1 border-t border-sidebar-border px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] md:hidden"
     >
       {ATALHOS_CELULAR.map((a) => {
         const Icone = a.icon
@@ -451,9 +439,8 @@ function BarraInferior({ onAbrirMenu, menuAberto }: { onAbrirMenu: () => void; m
   )
 }
 
-/** Fundo do painel: azul-noite com uma luz suave no topo. */
-const FUNDO_SIDEBAR =
-  "bg-sidebar bg-[radial-gradient(640px_320px_at_0%_0%,rgba(124,159,240,0.16),transparent_60%),radial-gradient(420px_280px_at_100%_100%,rgba(219,39,119,0.10),transparent_60%)]"
+/** Fundo do painel: chapado e claro, como a barra lateral do Mac. */
+const FUNDO_SIDEBAR = "bg-sidebar"
 
 export function Sidebar() {
   const [drawerAberto, setDrawerAberto] = useState(false)
@@ -503,7 +490,7 @@ export function Sidebar() {
           <div
             role="presentation"
             onClick={() => setDrawerAberto(false)}
-            className="animate-in fade-in absolute inset-0 bg-[#0b1220]/60 backdrop-blur-[3px] duration-200"
+            className="animate-in fade-in absolute inset-0 bg-[#16121b]/30 backdrop-blur-[2px] duration-200"
           />
 
           <div
@@ -523,7 +510,7 @@ export function Sidebar() {
                 autoFocus
                 onClick={() => setDrawerAberto(false)}
                 aria-label="Fechar menu de navegação"
-                className="flex size-10 shrink-0 items-center justify-center rounded-lg text-sidebar-foreground/55 transition-colors duration-150 outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                className="flex size-10 shrink-0 items-center justify-center rounded-full text-sidebar-foreground/60 transition-colors duration-150 outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-[3px] focus-visible:ring-sidebar-ring/45"
               >
                 <X size={20} strokeWidth={1.75} />
               </button>

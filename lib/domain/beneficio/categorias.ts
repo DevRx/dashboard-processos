@@ -82,7 +82,11 @@ export function categoriaPorSlug(
  * escrito é outra história — já existe, já é um requerimento.
  */
 export function precisaClassificar(beneficio?: string | null): boolean {
-  return !beneficio?.trim()
+  const texto = beneficio?.trim()
+  // "A classificar" é o que o sistema escreve quando abre o caso sozinho
+  // (na conclusão do protocolo) e a ficha não diz o benefício: a coluna
+  // é NOT NULL, e o texto avisa quem abrir o processo.
+  return !texto || /^a classificar$/i.test(texto)
 }
 
 /** Tira acento e caixa: "Salário-Maternidade" e "salario maternidade" viram o mesmo. */

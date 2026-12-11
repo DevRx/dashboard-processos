@@ -1,6 +1,8 @@
 import "server-only"
 
 import { supabase } from "@/lib/supabase/server"
+import { abrirProcessoJudicial } from "./protocolo-judicial"
+import { passarParaAdministrativo } from "./protocolo-administrativo"
 import type { CurrentUser } from "@/lib/auth"
 import { idsDoEscritorio } from "@/lib/escritorio"
 import { toCamelCase, toSnakeCase } from "@/lib/utils"
@@ -176,6 +178,62 @@ type ErroBanco = { code?: string | null; message?: string | null; details?: stri
  * A resposta traz a tarefa como ficou, com as atribuições — a tela
  * troca o cartão pelo que o banco diz, em vez de adivinhar.
  */
+/**
+ * Concluir um protocolo leva o caso para Processos:
+ *
+ * - JUDICIAL › PROTOCOLO abre o processo em Processos › Judicial — a
+ *   ação foi distribuída, logo o caso existe.
+ * - ADM › PROTOCOLO e ADM › PRIORIDADE passam o caso para Processos ›
+ *   Administrativo, com a data do protocolo.
+ *
+ * Falhar aqui NÃO desfaz a conclusão: a etapa foi concluída de
+ * verdade, e recusar o registro porque o título fugiu do padrão
+ * puniria quem trabalhou. O que não deu certo volta como aviso.
+ */
+async function aoConcluirProtocolo(
+  etapa: string | null | undefined,
+  tarefaId: string,
+  userId: string,
+  avisos: string[]
+): Promise<void> {
+  if (etapa === "adm-protocolo" || etapa === "adm-prioridade") {
+    return aoConcluirProtocoloAdministrativo(tarefaId, userId, avisos)
+  }
+  if (etapa !== "jud-protocolo") return
+
+  try {
+    const r = await abrirProcessoJudicial(tarefaId, userId)
+    if (!r.criou && r.motivo !== "A tarefa já estava ligada a um processo.") {
+      avisos.push(r.motivo)
+    }
+  } catch (falha) {
+    console.error("Abrir processo judicial na conclusão:", falha)
+    avisos.push("A etapa foi concluída, mas o processo judicial não foi aberto. Confira em Processos › Judicial.")
+  }
+}
+
+/**
+ * Concluir ADM › Protocolo (ou ADM › Prioridade) passa o caso para
+ * Processos › Administrativo, com a data do protocolo — é a data que o
+ * cartão mostra. Mesma regra do judicial: falhar não desfaz a
+ * conclusão; volta como aviso.
+ */
+async function aoConcluirProtocoloAdministrativo(
+  tarefaId: string,
+  userId: string,
+  avisos: string[]
+): Promise<void> {
+  try {
+    const r = await passarParaAdministrativo(tarefaId, userId)
+    if ("motivo" in r && r.motivo !== "A tarefa já estava ligada a um processo.") {
+      avisos.push(r.motivo)
+    }
+  } catch (falha) {
+    console.error("Passar o protocolo para o Administrativo:", falha)
+    avisos.push("A etapa foi concluída, mas o caso não passou para Processos › Administrativo. Confira lá.")
+  }
+}
+
 export async function agirNoFluxo(user: CurrentUser, id: string, body: unknown): Promise<Resultado> {
   const parsed = AcaoFluxoSchema.safeParse(body)
   if (!parsed.success) return erro(400, parsed.error.issues[0]?.message ?? "Dados inválidos")
@@ -183,6 +241,10 @@ export async function agirNoFluxo(user: CurrentUser, id: string, body: unknown):
 
   try {
     if (!(await fluxoDisponivel())) return erro(503, MENSAGEM_SEM_MIGRATION)
+
+    // Recados que acompanham o resultado sem derrubá-lo: hoje, o que
+    // impediu o processo judicial de nascer na conclusão do protocolo.
+    const avisos: string[] = []
 
     const escritorio = await idsDoEscritorio()
     const { data: tarefa, error: erroTarefa } = await supabase
@@ -285,6 +347,7 @@ export async function agirNoFluxo(user: CurrentUser, id: string, body: unknown):
           p_usuario: user.id,
         })
         if (efeito === 0) return erro(409, "A tarefa já não está nessa etapa. A tela foi atualizada.")
+        await aoConcluirProtocolo(acao.em.etapa, id, user.id, avisos)
         break
       }
 
@@ -330,6 +393,7 @@ export async function agirNoFluxo(user: CurrentUser, id: string, body: unknown):
               p_etapa: a.etapa,
               p_usuario: user.id,
             })
+            await aoConcluirProtocolo(a.etapa, id, user.id, avisos)
             continue
           }
           efeito += await rpc("fluxo_concluir_parte", {
@@ -344,7 +408,10 @@ export async function agirNoFluxo(user: CurrentUser, id: string, body: unknown):
       }
     }
 
-    return { status: 200, corpo: { efeito, tarefa: await tarefaComoFicou(id) } }
+    return {
+      status: 200,
+      corpo: { efeito, tarefa: await tarefaComoFicou(id), ...(avisos.length ? { avisos } : {}) },
+    }
   } catch (falha) {
     const e = falha as ErroBanco
     if (faltaMigration(e)) return erro(503, MENSAGEM_SEM_MIGRATION)

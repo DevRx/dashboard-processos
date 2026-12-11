@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, type RefObject } from "react"
-import { Gavel, Landmark, Loader2, Save, Search } from "lucide-react"
+import { Gavel, Landmark, Loader2, Save } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Campo, LinhaCampos } from "@/components/ui/campo"
@@ -19,7 +19,6 @@ import { Segmentado } from "@/components/ui/segmentado"
 import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { opcoesEspecie } from "@/lib/domain/beneficio"
-import { formatarData } from "@/lib/formatar"
 import {
   PROCESSO_STATUS_LABELS,
   PROCESSO_STATUS_VALUES,
@@ -32,14 +31,11 @@ const VAZIO = {
   clienteId: "",
   esfera: "ADMINISTRATIVO" as EsferaProcesso,
   beneficio: "",
-  numero: "",
   protocoloInss: "",
   status: "EM_ANALISE",
   responsavelId: "",
   dataEntrada: "",
   prazo: "",
-  tribunal: "",
-  vara: "",
   observacoes: "",
 }
 
@@ -66,8 +62,16 @@ type Props = {
  *
  * Um formulário só para as duas telas que abrem caso (a lista de
  * processos e a ficha do cliente). A esfera vem primeiro e é uma
- * escolha à vista, porque decide o resto: requerimento tem protocolo;
- * número CNJ, tribunal e vara só existem na via judicial.
+ * escolha à vista, porque decide o resto: só o requerimento tem
+ * protocolo do INSS.
+ *
+ * **Número CNJ, tribunal e vara não se pedem aqui** (saíram em
+ * 11/12/2026). Na hora de abrir o caso ninguém tem esses dados: o
+ * número nasce da distribuição, e tribunal e vara vêm com ele. Quem
+ * traz os três é o DJEN, na primeira intimação. Pedir antes era pedir
+ * para digitar um por um o que chega de graça — e um formulário que
+ * pede o que a pessoa não tem é um formulário que ensina a ser
+ * preenchido de qualquer jeito.
  *
  * O formulário é montado só enquanto o diálogo está aberto, e por isso
  * nasce limpo a cada abertura sem efeito de "reset".
@@ -92,8 +96,6 @@ function FormularioProcesso({
   const [form, setForm] = useState({ ...VAZIO, clienteId: clienteId ?? "" })
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
-  const [buscando, setBuscando] = useState(false)
-  const [dataJudMsg, setDataJudMsg] = useState<{ tipo: "erro" | "ok"; texto: string } | null>(null)
 
   const atualizar = (campo: keyof typeof VAZIO) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
@@ -101,49 +103,6 @@ function FormularioProcesso({
 
   const judicial = form.esfera === "JUDICIAL"
 
-  async function buscarNoDataJud() {
-    if (!form.numero.trim()) return
-    setBuscando(true)
-    setDataJudMsg(null)
-    try {
-      const res = await fetch(`/api/processos/lookup?numero=${encodeURIComponent(form.numero)}`)
-      const data = await res.json()
-
-      if (!res.ok) {
-        setDataJudMsg({ tipo: "erro", texto: data.error || "Processo não encontrado no DataJud." })
-        return
-      }
-
-      const d = data.dados
-      const infoExtra = [
-        d.classe ? `Classe: ${d.classe}` : null,
-        d.ultimoMovimento
-          ? `Último movimento: ${d.ultimoMovimento.nome}${d.ultimoMovimento.data ? ` (${formatarData(d.ultimoMovimento.data)})` : ""}`
-          : null,
-      ]
-        .filter(Boolean)
-        .join(" — ")
-
-      setForm((prev) => ({
-        ...prev,
-        beneficio: d.assuntos?.[0] || prev.beneficio,
-        dataEntrada: d.dataAjuizamento ? d.dataAjuizamento.slice(0, 10) : prev.dataEntrada,
-        tribunal: d.tribunal || prev.tribunal,
-        vara: d.orgaoJulgador || prev.vara,
-        observacoes: infoExtra
-          ? [prev.observacoes, infoExtra].filter(Boolean).join(" | ")
-          : prev.observacoes,
-      }))
-      setDataJudMsg({
-        tipo: "ok",
-        texto: "Dados encontrados e preenchidos. Confira o benefício antes de salvar.",
-      })
-    } catch {
-      setDataJudMsg({ tipo: "erro", texto: "Sem conexão com o DataJud. Tente de novo." })
-    } finally {
-      setBuscando(false)
-    }
-  }
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault()
@@ -215,30 +174,7 @@ function FormularioProcesso({
           </Campo>
         )}
 
-        {judicial ? (
-          <Campo
-            rotulo="Número do processo (CNJ)"
-            dica="Com o número, a lupa busca os dados no DataJud e preenche o resto"
-          >
-            <div className="flex gap-2">
-              <Input
-                placeholder="0000000-00.0000.0.00.0000"
-                value={form.numero}
-                onChange={atualizar("numero")}
-                className="font-mono"
-              />
-              <Button
-                variant="soft"
-                onClick={buscarNoDataJud}
-                disabled={buscando || !form.numero.trim()}
-                title="Buscar no DataJud"
-              >
-                {buscando ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
-                <span className="hidden sm:inline">Buscar</span>
-              </Button>
-            </div>
-          </Campo>
-        ) : (
+        {!judicial && (
           <Campo
             rotulo="Protocolo no INSS"
             dica="Só se o requerimento já foi apresentado. Se ainda vai protocolar, deixe em branco."
@@ -252,18 +188,6 @@ function FormularioProcesso({
           </Campo>
         )}
 
-        {dataJudMsg && (
-          <p
-            role="status"
-            className={
-              dataJudMsg.tipo === "erro"
-                ? "rounded-lg bg-status-danger px-3 py-2 text-[13px] text-status-danger-foreground"
-                : "rounded-lg bg-status-success px-3 py-2 text-[13px] text-status-success-foreground"
-            }
-          >
-            {dataJudMsg.texto}
-          </p>
-        )}
 
         <LinhaCampos>
           <Campo rotulo="Tipo de benefício" obrigatorio>
@@ -298,24 +222,16 @@ function FormularioProcesso({
               ))}
             </Select>
           </Campo>
-          <Campo rotulo="Data de entrada">
+          {/* É a data que o cartão de Processos mostra: o dia em que o
+              caso passou para lá. Concluir o protocolo no fluxo já a
+              grava sozinho. */}
+          <Campo rotulo="Data do protocolo">
             <Input type="date" value={form.dataEntrada} onChange={atualizar("dataEntrada")} />
           </Campo>
           <Campo rotulo="Prazo">
             <Input type="date" value={form.prazo} onChange={atualizar("prazo")} />
           </Campo>
         </LinhaCampos>
-
-        {judicial && (
-          <LinhaCampos>
-            <Campo rotulo="Tribunal">
-              <Input placeholder="Ex.: TRF3" value={form.tribunal} onChange={atualizar("tribunal")} />
-            </Campo>
-            <Campo rotulo="Vara / órgão julgador">
-              <Input placeholder="Ex.: 2ª Vara Federal" value={form.vara} onChange={atualizar("vara")} />
-            </Campo>
-          </LinhaCampos>
-        )}
 
         <Campo rotulo="Observações">
           <Textarea

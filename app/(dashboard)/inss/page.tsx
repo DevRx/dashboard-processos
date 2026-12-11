@@ -62,7 +62,7 @@ function normalizar(valor: string) {
 }
 
 export default function AdministrativoPage() {
-  const { ativos, carregando, salvarFicha, trocarPericia } =
+  const { ativos, carregando, salvarFicha, gravarPericia } =
     useFilaAdministrativa()
   const [clientes, setClientes] = useState<ClienteIntegracao[]>([])
   const [busca, setBusca] = useState("")
@@ -225,7 +225,7 @@ export default function AdministrativoPage() {
             itens={resultados}
             mostrarCategoria
             onSalvarFicha={salvarFicha}
-            onTrocarPericia={trocarPericia}
+            onGravarPericia={gravarPericia}
           />
         )
       ) : carregando ? (
@@ -238,7 +238,7 @@ export default function AdministrativoPage() {
         <QuadroKanbanAdministrativo
           itens={ativos}
           onSalvarFicha={salvarFicha}
-          onTrocarPericia={trocarPericia}
+          onGravarPericia={gravarPericia}
         />
       )}
 

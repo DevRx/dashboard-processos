@@ -12,7 +12,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { StatusBadge } from "@/components/dashboard/status-badge"
-import type { SituacaoPericia } from "@/lib/domain/processo"
 import { cn } from "@/lib/utils"
 import {
   CATEGORIAS_ADMINISTRATIVO,
@@ -24,10 +23,18 @@ import {
   type CategoriaAdministrativo,
 } from "@/lib/domain/beneficio"
 
+import { DataPericiaBpc } from "./data-pericia"
 import { EtiquetaPericia } from "./etiqueta-pericia"
 import { FichaClienteAdministrativa } from "./ficha-cliente"
 import { TINTA } from "./paleta"
-import { formatarCpf, formatarData, type ItemFila } from "./tipos"
+import {
+  formatarCpf,
+  formatarData,
+  formatarDataCurta,
+  type GravarPericia,
+  type ItemFila,
+  type PatchPericia,
+} from "./tipos"
 
 /**
  * O quadro do administrativo, uma coluna por família de benefício.
@@ -56,15 +63,20 @@ import { formatarCpf, formatarData, type ItemFila } from "./tipos"
 function CartaoCliente({
   item,
   onAbrir,
-  onTrocarPericia,
+  onGravarPericia,
 }: {
   item: ItemFila
   onAbrir: () => void
-  onTrocarPericia: (situacao: SituacaoPericia) => Promise<void>
+  onGravarPericia: GravarPericia
 }) {
   const cpf = formatarCpf(item.cliente.cpf)
-  const entrada = formatarData(item.dataEntrada)
-  const pericia = categorizarBeneficio(item.beneficio) === "AUXILIO_DOENCA"
+  // A data do canto é a do protocolo — o dia em que o caso passou para
+  // cá —, e diz isso por escrito: sem rótulo, ela passava por data do
+  // cadastro.
+  const protocolo = formatarDataCurta(item.dataEntrada)
+  const categoria = precisaClassificar(item.beneficio)
+    ? null
+    : categorizarBeneficio(item.beneficio)
 
   return (
     <div
@@ -73,7 +85,7 @@ function CartaoCliente({
         // do cartão e seria recortado. O cartão com menu aberto sobe de
         // camada para não ser pintado pelos vizinhos.
         "relative rounded-lg bg-card shadow-card transition-shadow",
-        "has-[[aria-haspopup=menu][aria-expanded=true]]:z-30 hover:shadow-sm"
+        "has-[[aria-haspopup][aria-expanded=true]]:z-30 hover:shadow-sm"
       )}
     >
       <div className="relative flex flex-col gap-1.5 p-2.5">
@@ -106,13 +118,15 @@ function CartaoCliente({
         </p>
 
         <div className="relative z-10 flex flex-wrap items-center gap-1.5">
-          {pericia ? (
+          {categoria === "AUXILIO_DOENCA" ? (
             <EtiquetaPericia
               valor={item.situacaoPericia}
               status={item.status}
-              editavel={Boolean(item.processoId)}
-              onTrocar={onTrocarPericia}
+              dataPericia={item.dataPericia}
+              onGravar={onGravarPericia}
             />
+          ) : categoria === "BPC_DEFICIENTE" ? (
+            <DataPericiaBpc data={item.dataPericia} onGravar={onGravarPericia} />
           ) : item.status ? (
             <StatusBadge status={item.status} className="pointer-events-none" />
           ) : (
@@ -121,9 +135,9 @@ function CartaoCliente({
             </span>
           )}
 
-          {entrada ? (
+          {protocolo ? (
             <span className="pointer-events-none ml-auto text-xs text-muted-foreground tabular-nums">
-              {entrada}
+              protocolo {protocolo}
             </span>
           ) : null}
         </div>
@@ -135,17 +149,14 @@ function CartaoCliente({
 export function QuadroKanbanAdministrativo({
   itens,
   onSalvarFicha,
-  onTrocarPericia,
+  onGravarPericia,
 }: {
   itens: ItemFila[]
   onSalvarFicha: (
     clienteId: string,
     patch: { observacoes?: string; senhaMeuInss?: string }
   ) => Promise<void>
-  onTrocarPericia: (
-    processoId: string,
-    situacao: SituacaoPericia
-  ) => Promise<void>
+  onGravarPericia: (item: ItemFila, patch: PatchPericia) => Promise<string | null>
 }) {
   const [abertoId, setAbertoId] = useState<string | null>(null)
 
@@ -253,11 +264,7 @@ export function QuadroKanbanAdministrativo({
                     key={item.id}
                     item={item}
                     onAbrir={() => setAbertoId(item.id)}
-                    onTrocarPericia={(situacao) =>
-                      item.processoId
-                        ? onTrocarPericia(item.processoId, situacao)
-                        : Promise.resolve()
-                    }
+                    onGravarPericia={(patch) => onGravarPericia(item, patch)}
                   />
                 ))}
 
@@ -294,7 +301,7 @@ export function QuadroKanbanAdministrativo({
                 key={item.id}
                 item={item}
                 onAbrir={() => setAbertoId(item.id)}
-                onTrocarPericia={() => Promise.resolve()}
+                onGravarPericia={(patch) => onGravarPericia(item, patch)}
               />
             ))}
           </div>
@@ -318,6 +325,12 @@ export function QuadroKanbanAdministrativo({
                     aberto.beneficio,
                     aberto.protocoloInss
                       ? `protocolo ${aberto.protocoloInss}`
+                      : null,
+                    aberto.dataEntrada
+                      ? `protocolado em ${formatarData(aberto.dataEntrada)}`
+                      : null,
+                    aberto.dataPericia
+                      ? `perícia em ${formatarData(aberto.dataPericia)}`
                       : null,
                     aberto.processoId ? null : "sem requerimento aberto",
                   ]

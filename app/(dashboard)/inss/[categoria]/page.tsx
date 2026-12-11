@@ -42,7 +42,7 @@ export default function FilaCategoriaPage() {
   const params = useParams<{ categoria: string }>()
   const categoria = categoriaPorSlug(params.categoria)
 
-  const { ativos, carregando, salvarFicha, trocarPericia } =
+  const { ativos, carregando, salvarFicha, gravarPericia } =
     useFilaAdministrativa()
   const [busca, setBusca] = useState("")
 
@@ -189,9 +189,8 @@ export default function FilaCategoriaPage() {
       ) : (
         <ListaClientes
           itens={itens}
-          destacarPericia={categoria === "AUXILIO_DOENCA"}
           onSalvarFicha={salvarFicha}
-          onTrocarPericia={trocarPericia}
+          onGravarPericia={gravarPericia}
         />
       )}
     </Pagina>

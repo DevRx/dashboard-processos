@@ -224,7 +224,10 @@ model Processo {
   status          ProcessoStatus   @default(EM_ANALISE)
   /// Só faz sentido em auxílio por incapacidade. Nulo = sem etiqueta.
   situacaoPericia SituacaoPericia? @map("situacao_pericia")
+  /// Data da perícia do INSS (BPC do deficiente e auxílio-doença).
+  dataPericia     DateTime?        @map("data_pericia") @db.Date
   responsavelId   String?          @map("responsavel_id")
+  /// Data do protocolo: o dia em que o caso passou para Processos.
   dataEntrada     DateTime?        @map("data_entrada") @db.Date
   dataConclusao   DateTime?        @map("data_conclusao") @db.Date
   prazo           DateTime?        @db.Date

@@ -2,9 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 
-import type { SituacaoPericia } from "@/lib/domain/processo"
-
-import type { ItemFila } from "./tipos"
+import type { ItemFila, PatchPericia } from "./tipos"
 
 /** Fase encerrada não é fila de trabalho: some do quadro. */
 const STATUS_ENCERRADOS = new Set(["CONCLUIDO", "ARQUIVADO"])
@@ -65,25 +63,50 @@ export function useFilaAdministrativa() {
     []
   )
 
-  const trocarPericia = useCallback(
-    async (processoId: string, situacao: SituacaoPericia) => {
-      const r = await fetch(`/api/processos/${processoId}/pericia`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ situacaoPericia: situacao }),
-      })
+  /**
+   * Etiqueta e/ou data da perícia de um item da fila.
+   *
+   * Item com processo: grava nele e troca só aquele item na tela.
+   * Item que é só o cadastro do cliente: o servidor abre o requerimento
+   * administrativo com a perícia (ver gravarPericiaDoCliente), e a fila
+   * é relida — o item deixou de ser "sem requerimento", e o id dele
+   * mudou junto.
+   */
+  const gravarPericia = useCallback(
+    async (item: ItemFila, patch: PatchPericia): Promise<string | null> => {
+      const url = item.processoId
+        ? `/api/processos/${item.processoId}/pericia`
+        : `/api/clientes/${item.cliente.id}/pericia`
 
-      if (!r.ok) return
+      let r: Response
+      try {
+        r = await fetch(url, {
+          method: item.processoId ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch),
+        })
+      } catch {
+        return "Sem conexão. Tente de novo."
+      }
+
+      const dados = await r.json().catch(() => ({}))
+      if (!r.ok) return (dados.error as string) || "Não foi possível salvar a perícia."
+
+      if (!item.processoId) {
+        await carregar()
+        return null
+      }
 
       setItens((atuais) =>
-        atuais.map((item) =>
-          item.processoId === processoId
-            ? { ...item, situacaoPericia: situacao }
-            : item
+        atuais.map((i) =>
+          i.processoId === item.processoId
+            ? { ...i, situacaoPericia: dados.situacaoPericia ?? null, dataPericia: dados.dataPericia ?? null }
+            : i
         )
       )
+      return null
     },
-    []
+    [carregar]
   )
 
   const ativos = useMemo(
@@ -91,5 +114,5 @@ export function useFilaAdministrativa() {
     [itens]
   )
 
-  return { ativos, carregando, salvarFicha, trocarPericia }
+  return { ativos, carregando, salvarFicha, gravarPericia }
 }

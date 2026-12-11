@@ -865,7 +865,13 @@ export function KanbanTime({
   const { tarefas, usuarios, carregando, erro, fluxoLigado, agir, criar, recarregar, patch } = useTarefasDoTime()
 
   const [etapa, setEtapa] = useState<EtapaId | null>(inicial?.etapa ?? null)
-  const [lado, setLado] = useState<EsferaAmarelo | null>(inicial?.lado ?? (inicial?.etapa ? ETAPAS[inicial.etapa].esfera ?? null : null))
+  // No amarelo sempre há um lado: "Os dois" saiu do filtro a pedido do
+  // Zeca (11/12/2026) e o quadro abre no Administrativo.
+  const [lado, setLado] = useState<EsferaAmarelo | null>(
+    inicial?.lado ??
+      (inicial?.etapa ? ETAPAS[inicial.etapa].esfera ?? null : null) ??
+      (time === "AMARELO" ? "ADMINISTRATIVO" : null)
+  )
   const [soMinhas, setSoMinhas] = useState(false)
   const [busca, setBusca] = useState("")
   const termos = termosDaBusca(useDeferredValue(busca))
@@ -1096,18 +1102,28 @@ export function KanbanTime({
 
           {time === "AMARELO" ? (
             <div role="group" aria-label="Lado do amarelo" className="inline-flex rounded-xl bg-muted p-1">
-              {([null, "ADMINISTRATIVO", "JUDICIAL"] as const).map((l) => (
+              {ESFERAS_AMARELO.map((l) => (
                 <button
-                  key={l ?? "os-dois"}
+                  key={l}
                   type="button"
-                  onClick={() => mudarFiltro({ lado: l, etapa: etapa && l && ETAPAS[etapa].esfera !== l ? null : etapa })}
+                  // Trocar de lado mantém a etapa: Protocolo do ADM vira
+                  // Protocolo do Judicial.
+                  onClick={() =>
+                    mudarFiltro({
+                      lado: l,
+                      etapa:
+                        etapa && ETAPAS[etapa].esfera !== l
+                          ? etapasDaEsfera(l).find((id) => ETAPAS[id].slug === ETAPAS[etapa].slug) ?? null
+                          : etapa,
+                    })
+                  }
                   aria-pressed={lado === l}
                   className={cn(
                     "h-8 rounded-lg px-3 text-[13px] font-medium transition-colors",
                     lado === l ? "bg-card font-semibold shadow-card" : "text-muted-foreground hover:text-foreground"
                   )}
                 >
-                  {l ? ESFERA_AMARELO_LABEL[l] : "Os dois"}
+                  {ESFERA_AMARELO_LABEL[l]}
                 </button>
               ))}
             </div>

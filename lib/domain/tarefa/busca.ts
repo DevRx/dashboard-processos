@@ -44,8 +44,13 @@ function textoDe(t: TarefaBuscavel) {
  * nunca sabe se ele foi escrito com ponto.
  */
 export function tarefaCombina(t: TarefaBuscavel, termos: string[]) {
+  return textoCombina(textoDe(t), termos)
+}
+
+/** A mesma regra para qualquer texto: o cadastro do cliente, por exemplo. */
+export function textoCombina(original: string, termos: string[]) {
   if (termos.length === 0) return true
-  const texto = normalizar(textoDe(t))
+  const texto = normalizar(original)
   const digitos = soDigitos(texto)
 
   return termos.every((termo) => {
@@ -87,3 +92,38 @@ export function trechoDaBusca(t: TarefaBuscavel, termos: string[], largura = 70)
   const fim = Math.min(original.length, inicio + largura)
   return `${inicio > 0 ? "…" : ""}${original.slice(inicio, fim).trim()}${fim < original.length ? "…" : ""}`
 }
+
+const VARIANTES: Record<string, string> = {
+  a: "aáàâãä",
+  e: "eéèêë",
+  i: "iíìîï",
+  o: "oóòôõö",
+  u: "uúùûü",
+  c: "cç",
+  n: "nñ",
+}
+
+/**
+ * O termo como expressão do Postgres (`~*`), para o banco já separar as
+ * candidatas antes de a regra acima decidir: letra vale com ou sem
+ * acento, e número vale com ou sem pontuação entre os dígitos
+ * ("02311510126" acha "023.115.101-26"). Sem barra invertida nem aspas,
+ * para caber entre aspas no filtro do PostgREST.
+ */
+export function padraoDoTermo(termo: string) {
+  const d = soDigitos(termo)
+  if (d.length >= 4 && d.length === termo.replace(/[.\-/]/g, "").length) return d.split("").join("[^0-9]?")
+  return [...normalizar(termo)].map((ch) => (VARIANTES[ch] ? `[${VARIANTES[ch]}]` : /[a-z0-9]/.test(ch) ? ch : ".")).join("")
+}
+
+/**
+ * Qual termo o banco usa para filtrar: o número mais longo (CPF,
+ * telefone, processo separam muito melhor que um nome) ou, sem número,
+ * a palavra mais longa.
+ */
+export function termoMaisSeletivo(termos: string[]) {
+  const comDigitos = termos.filter((t) => soDigitos(t).length >= 4)
+  const lista = comDigitos.length ? comDigitos : termos
+  return lista.reduce((a, b) => (b.length > a.length ? b : a), lista[0] ?? "")
+}
+

@@ -6,6 +6,7 @@ import { useTheme } from "next-themes"
 import { ArrowLeft, ChevronDown, LogOut, Moon, Settings, Sun } from "lucide-react"
 
 import { Avatar } from "@/components/ui/avatar"
+import { BuscaGlobal } from "@/components/layout/busca-global"
 import { LogoutButton } from "@/components/auth/logout-button"
 import { ROTULO_POR_PAPEL, useUsuario } from "@/components/layout/usuario-context"
 import { cn } from "@/lib/utils"
@@ -164,6 +165,9 @@ export function Header({
           </p>
         )}
       </div>
+
+      {/* A busca de cliente fica no topo de todas as telas (11/12/2026). */}
+      <BuscaGlobal />
 
       {acoes && (
         <div className="hidden shrink-0 items-center gap-2 sm:flex">{acoes}</div>

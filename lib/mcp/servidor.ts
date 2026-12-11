@@ -12,9 +12,12 @@ import {
   ETAPAS_DO_TIME,
   TIMES_TAREFA,
   TIME_LABEL,
+  RESULTADOS_ANALISE,
   atribuicoesDa,
+  destinoDaAnalise,
   gruposDa,
   tarefaCombina,
+  textoComAnalise,
   termosDaBusca,
   usuarioDaPessoa,
   type Atribuicao,
@@ -49,6 +52,7 @@ const ETAPA_IDS = Object.keys(ETAPAS) as [EtapaId, ...EtapaId[]]
 const EtapaId = z.enum(ETAPA_IDS)
 const Time = z.enum(TIMES_TAREFA)
 const Prioridade = z.enum(["BAIXA", "MEDIA", "ALTA", "URGENTE"])
+const ResultadoAnalise = z.enum(RESULTADOS_ANALISE)
 
 /** Hoje em Brasília (o servidor roda em UTC). */
 function hoje() {
@@ -126,6 +130,7 @@ type TarefaLida = Record<string, unknown> & {
   data?: string | null
   hora?: string | null
   prioridade?: string | null
+  descricao?: string | null
   responsavelId?: string | null
   createdAt?: string | null
   deIntimacao?: boolean
@@ -501,6 +506,64 @@ export function servidorDoClaude(eu: CurrentUser): McpServer {
       return doResultado(r, (corpo) => {
         const t = corpo.tarefa as TarefaLida
         return { concluida: true, statusDaTarefa: t.status, continuaEm: resumoDaTarefa(t, equipe).lugares }
+      })
+    }
+  )
+
+  servidor.registerTool(
+    "registrar_analise",
+    {
+      title: "Registrar a análise do caso",
+      description:
+        "Grava na tarefa de Azul › Análise o parecer do Claude — caso FORTE, MEDIO ou FRACO, com o porquê — e já manda a tarefa adiante: " +
+        "FORTE ou MEDIO vai para Azul › Agendar vídeo; FRACO vai para Azul › Lead fraco, onde a Tayane olha e, se achar caminho, leva ao Zeca. " +
+        "Só use quando todos os documentos do cliente estiverem no Drive; faltando, não grave nada e deixe a tarefa na Análise. " +
+        'Para achar o que falta analisar: listar_tarefas com etapa "analise" e de_quem "eu".',
+      inputSchema: {
+        id: z.string().describe("Id da tarefa."),
+        resultado: ResultadoAnalise.describe("FORTE = vale a videochamada; MEDIO = tem chance, com ressalva; FRACO = sem chance agora."),
+        parecer: z
+          .string()
+          .min(20)
+          .max(4000)
+          .describe("O porquê, em poucas linhas: benefício provável, o que os documentos mostram, o que falta e o risco."),
+      },
+    },
+    async ({ id, resultado, parecer }) => {
+      const t = await lerTarefa(id)
+      if (!t) return falhou("Tarefa não encontrada.")
+      if (t.status === "CONCLUIDA" || t.status === "CANCELADA") return falhou("Esta tarefa já foi concluída.")
+      const naAnalise = gruposDaTarefa(t).find((g) => g.etapa === "analise")
+      if (!naAnalise) return falhou("A tarefa não está em Azul › Análise. O parecer só é gravado ali.")
+
+      const { error } = await supabase
+        .from("tarefas")
+        .update({
+          descricao: textoComAnalise(t.descricao, { resultado, parecer, data: hoje() }),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", id)
+        .in("user_id", await idsDoEscritorio())
+      if (error) return falhou("Não consegui gravar o parecer na tarefa.")
+
+      // Gravado o parecer, o próprio Claude leva a tarefa adiante, com os
+      // responsáveis da etapa de destino (Agendar vídeo: Claude e Tayane;
+      // Lead fraco: Tayane). Mover não conclui nada: a tarefa segue aberta.
+      const equipe = await usuariosDoFluxo()
+      const destino = destinoDaAnalise(resultado)
+      const r = await agirNoFluxo(eu, id, {
+        acao: "mover",
+        de: { setor: "AZUL", etapa: "analise" },
+        para: { setor: ETAPAS[destino].time, etapa: destino },
+      })
+      const aviso = r.status >= 400 ? `Parecer gravado, mas a tarefa não saiu da Análise: ${r.corpo.error ?? r.status}.` : null
+
+      const depois = await lerTarefa(id)
+      return texto({
+        gravada: true,
+        resultado,
+        ...(aviso ? { aviso } : { foiPara: nomeDoLugar(ETAPAS[destino].time, destino) }),
+        tarefa: depois ? resumoDaTarefa(depois, equipe) : null,
       })
     }
   )

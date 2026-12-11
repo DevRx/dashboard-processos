@@ -28,8 +28,11 @@ import {
   ESFERA_AMARELO_LABEL,
   ETAPAS,
   ETAPAS_DO_TIME,
+  FORCA_DA_ANALISE,
+  RESULTADO_ANALISE_LABEL,
   TIMES_TAREFA,
   TIME_LABEL,
+  analiseDaTarefa,
   atribuicoesDa,
   etapaBastaUm,
   etapasDaEsfera,
@@ -39,6 +42,7 @@ import {
   termosDaBusca,
   trechoDaBusca,
   usuarioDaPessoa,
+  type Analise,
   type EsferaAmarelo,
   type EtapaId,
   type Grupo,
@@ -514,6 +518,41 @@ function Concluir({
   )
 }
 
+// ── O parecer do Claude no cartão ─────────────────────────
+
+/**
+ * Onde o parecer da análise ajuda: no Agendar vídeo separa o caso forte
+ * do médio; em Lead fraco e na Revisão, é o que se lê antes de decidir.
+ */
+const ETAPAS_COM_PARECER = new Set<EtapaId>(["analise", "agendar-video", "lead-fraco", "revisao-analise"])
+
+/**
+ * "caso forte" com um medidor de três tracinhos. Sem cor de time nem
+ * de alerta: o resultado é dito pela palavra, e o medidor só ajuda o
+ * olho a varrer a coluna. Passar o mouse mostra o parecer.
+ */
+function SeloAnalise({ analise }: { analise: Analise }) {
+  const cheios = FORCA_DA_ANALISE[analise.resultado]
+  const rotulo = `caso ${RESULTADO_ANALISE_LABEL[analise.resultado]}`
+  return (
+    <span
+      title={analise.parecer ? `Análise do Claude: ${analise.parecer}` : `Análise do Claude: ${rotulo}`}
+      className="inline-flex items-center gap-1.5 rounded-md bg-muted px-1.5 py-0.5 text-xs font-semibold text-foreground/80"
+    >
+      <span className="flex items-end gap-[2px]" aria-hidden>
+        {[1, 2, 3].map((n) => (
+          <span
+            key={n}
+            className={cn("w-[3px] rounded-full", n <= cheios ? "bg-foreground/70" : "bg-foreground/15")}
+            style={{ height: 4 + n * 2 }}
+          />
+        ))}
+      </span>
+      {rotulo}
+    </span>
+  )
+}
+
 // ── O cartão ──────────────────────────────────────────────
 
 function CartaoKanban({
@@ -542,6 +581,7 @@ function CartaoKanban({
   const atrasada = tarefa.data.slice(0, 10) < hojeISO()
   const prioridade = etiquetaDePrioridade(tarefa.prioridade)
   const trecho = termos.length ? trechoDaBusca(tarefa, termos) : null
+  const analise = grupo.etapa && ETAPAS_COM_PARECER.has(grupo.etapa) ? analiseDaTarefa(tarefa.descricao) : null
 
   const mover = (para: Lugar, responsaveis?: string[] | null) =>
     agir(
@@ -618,6 +658,7 @@ function CartaoKanban({
                 {tarefa.prioridade}
               </span>
             ) : null}
+            {analise ? <SeloAnalise analise={analise} /> : null}
             {outros.map((o) => (
               <span
                 key={o.chave}

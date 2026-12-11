@@ -1,11 +1,15 @@
 // ─────────────────────────────────────────────────────────
 // Domínio: o fluxo do escritório, time por time
 //
-// Desenhado pelo Zeca no Lucid (13/10/2026, revisto em 14/10/2026). Cada
-// time é uma cor e tem as suas etapas, na ordem em que o caso anda:
+// Desenhado pelo Zeca no Lucid (13/10/2026, revisto em 14/10/2026 e em
+// 11/12/2026). Cada time é uma cor e tem as suas etapas, na ordem em que
+// o caso anda:
 //
 //   AZUL      Análise → Agendar vídeo → Aguardando assinatura
-//             e, à parte, Acompanhamento (Tayane faz a triagem)
+//             e, à parte, Acompanhamento e Lead fraco. A Tayane abre a
+//             Análise à mão; o Claude analisa e manda: forte ou médio
+//             para Agendar vídeo, fraco para Lead fraco (de onde a
+//             Tayane, achando um caminho, leva à Revisão do Zeca).
 //   VERMELHO  Vídeos · Revisão da análise · Andamentos · Questões de
 //             clientes (Zeca; o Claude ao lado nos andamentos e nas
 //             questões)
@@ -39,6 +43,7 @@ export type EsferaAmarelo = "ADMINISTRATIVO" | "JUDICIAL"
 
 export type EtapaId =
   | "analise"
+  | "lead-fraco"
   | "agendar-video"
   | "aguardando-assinatura"
   | "acompanhamento"
@@ -116,13 +121,35 @@ export const ETAPAS: Record<EtapaId, Etapa> = {
     pasta: "ANÁLISE",
     responsaveis: "Claude",
     regras: [
-      "O Claude analisa o caso com base nos documentos do Drive. São dois resultados.",
-      "Caso bom: o próprio Claude passa a tarefa para Agendar vídeo e manda mensagem ao cliente dizendo que já podemos fazer a videochamada.",
-      "Caso ruim: o Claude passa a tarefa para o vermelho, em Revisão da análise, com o Zeca como responsável — ele decide o que fazer.",
+      "A Tayane cria a tarefa aqui, à mão, para o lead que mandou os documentos — é a triagem.",
+      "O Claude só analisa quando estiver tudo no Drive. Faltando documento, a tarefa fica onde está e ele olha de novo na próxima rodada.",
+      "Analisado o caso, como no TickTick, o Claude grava o parecer na tarefa (forte, médio ou fraco, com o porquê) e ele mesmo manda a tarefa adiante:",
+      "Caso forte ou médio: vai para Agendar vídeo.",
+      "Caso fraco: vai para Lead fraco, para a Tayane olhar.",
     ],
     saidas: [
-      { quando: "Caso bom", para: "agendar-video" },
-      { quando: "Caso ruim", para: "revisao-analise" },
+      { quando: "Caso forte ou médio", para: "agendar-video" },
+      { quando: "Caso fraco", para: "lead-fraco" },
+      { quando: "Precisa do Zeca já", para: "revisao-analise", soNoMenu: true },
+    ],
+  },
+  "lead-fraco": {
+    id: "lead-fraco",
+    time: "AZUL",
+    nome: "Lead fraco",
+    slug: "lead-fraco",
+    pasta: "LEAD FRACO",
+    responsaveis: "Tayane",
+    campo: "Por que o caso não tem chance agora (do parecer)",
+    regras: [
+      "O Claude manda para cá o caso que a análise deu como fraco, com o parecer escrito na tarefa.",
+      "A Tayane olha o caso. Achou algum caminho: manda à mão para o vermelho, em Revisão da análise, para o Zeca reanalisar.",
+      "Não achou: avisa o cliente do porquê e conclui a tarefa, que fica no banco de dados para consulta.",
+      "O cliente mandou documento novo que muda o caso: volta para Análise, e o Claude analisa de novo.",
+    ],
+    saidas: [
+      { quando: "Achou um caminho", para: "revisao-analise" },
+      { quando: "Mandou documento novo", para: "analise", soNoMenu: true },
     ],
   },
   "agendar-video": {
@@ -134,9 +161,9 @@ export const ETAPAS: Record<EtapaId, Etapa> = {
     responsaveis: "Claude e Tayane",
     campo: "Caso (ex.: BPC deficiente)",
     regras: [
-      "Mandada a mensagem, a Tayane fica responsável pela tarefa até confirmar data e hora com o cliente.",
-      "Confirmadas data e hora, o Claude volta a ser o responsável e agenda mensagem ao cliente às 8h do dia da chamada, pedindo nova confirmação.",
-      "Depois disso a tarefa vai para o vermelho, em Vídeos.",
+      "Caso forte ou médio: o Claude manda para cá depois da análise, e a Tayane combina com o cliente a data e a hora da videochamada.",
+      "Confirmadas data e hora, o Claude agenda mensagem ao cliente às 8h do dia da chamada, pedindo nova confirmação.",
+      "Marcada a vídeo, a tarefa vai para o vermelho, em Vídeos.",
     ],
     saidas: [{ quando: "Data confirmada", para: "videos" }],
   },
@@ -201,6 +228,7 @@ export const ETAPAS: Record<EtapaId, Etapa> = {
     pasta: "REVISÃO DA ANÁLISE",
     responsaveis: "Zeca",
     regras: [
+      "Chega do azul, de Lead fraco, quando a Tayane achou um caminho num caso que a análise do Claude deu como fraco. O parecer está escrito na tarefa.",
       "Não tem processo: o Zeca manda o caso para o banco de dados, com a explicação para o cliente — é só concluir a tarefa.",
       "Tem possibilidade: vai para o azul, em Agendar vídeo.",
       "Tem possibilidade, mas com pendência importante: vai para o azul, em Acompanhamento, para a Tayane e o Claude.",
@@ -412,7 +440,7 @@ export const ETAPAS: Record<EtapaId, Etapa> = {
 /** As etapas de cada time, na ordem do desenho. */
 export const ETAPAS_DO_TIME: Record<TimeTarefa, EtapaId[]> = {
   VERMELHO: ["videos", "revisao-analise", "andamentos", "questoes-clientes"],
-  AZUL: ["analise", "agendar-video", "aguardando-assinatura", "acompanhamento"],
+  AZUL: ["analise", "agendar-video", "aguardando-assinatura", "acompanhamento", "lead-fraco"],
   AMARELO: [
     "adm-pendente",
     "adm-protocolo",
@@ -538,6 +566,7 @@ export function etapaDaTarefa(t: TarefaNoFluxo): EtapaId | null {
 
   switch (t.setor) {
     case "AZUL":
+      if (/\bLEADS?\b/.test(p) && /\bFRAC/.test(p)) return "lead-fraco"
       if (/\bASSINA/.test(p)) return "aguardando-assinatura"
       if (/\bAGEND/.test(p)) return "agendar-video"
       if (/\bACOMPANHAMENTO\b/.test(p)) return "acompanhamento"

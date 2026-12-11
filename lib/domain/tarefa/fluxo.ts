@@ -93,6 +93,12 @@ export type Etapa = {
   regras: string[]
   saidas: Saida[]
   /**
+   * O que "só concluir" quer dizer nesta etapa, quando é um caminho do
+   * fluxo e não só o fim: no Lead fraco, concluir é mandar o caso para
+   * o banco de dados. Aparece no lugar de "Só concluir a tarefa".
+   */
+  semSaida?: string
+  /**
    * Os responsáveis são alternativas, não partes: basta um concluir e a
    * etapa acaba para todos. É o caso da entrega — Zeca ou Ryan vai até o
    * cliente, não os dois. Sem isto, vale a regra geral: cada um conclui
@@ -143,14 +149,12 @@ export const ETAPAS: Record<EtapaId, Etapa> = {
     campo: "Por que o caso não tem chance agora (do parecer)",
     regras: [
       "O Claude manda para cá o caso que a análise deu como fraco, com o parecer escrito na tarefa.",
-      "A Tayane olha o caso. Achou algum caminho: manda à mão para o vermelho, em Revisão da análise, para o Zeca reanalisar.",
-      "Não achou: avisa o cliente do porquê e conclui a tarefa, que fica no banco de dados para consulta.",
-      "O cliente mandou documento novo que muda o caso: volta para Análise, e o Claude analisa de novo.",
+      "Daqui só há dois caminhos, e quem decide é a Tayane, olhando o caso.",
+      "Achou outro caminho: manda à mão para o vermelho, em Revisão da análise, para o Zeca reanalisar.",
+      "Não viu alternativa: avisa o cliente do porquê e conclui a tarefa — ela vai para o banco de dados, guardada para consulta.",
     ],
-    saidas: [
-      { quando: "Achou um caminho", para: "revisao-analise" },
-      { quando: "Mandou documento novo", para: "analise", soNoMenu: true },
-    ],
+    saidas: [{ quando: "Achou outro caminho", para: "revisao-analise" }],
+    semSaida: "Sem alternativa — banco de dados",
   },
   "agendar-video": {
     id: "agendar-video",

@@ -20,6 +20,13 @@ export const EVENTOS_TAREFA = [
   "DUVIDA_ABERTA",
   "DUVIDA_RESPONDIDA",
   "STATUS_ALTERADO",
+  // Desde 11/12/2026: o comentário substitui a dúvida na tela, e o
+  // histórico passa a contar tudo o que mexe na tarefa.
+  "COMENTARIO",
+  "COMENTARIO_EDITADO",
+  "COMENTARIO_EXCLUIDO",
+  "TAREFA_EDITADA",
+  "TESE_REGISTRADA",
 ] as const
 export type TipoEventoTarefa = (typeof EVENTOS_TAREFA)[number]
 
@@ -47,6 +54,11 @@ export const EVENTO_VERBO: Record<TipoEventoTarefa, string> = {
   DUVIDA_ABERTA: "perguntou",
   DUVIDA_RESPONDIDA: "respondeu",
   STATUS_ALTERADO: "mudou o status",
+  COMENTARIO: "comentou",
+  COMENTARIO_EDITADO: "editou um comentário",
+  COMENTARIO_EXCLUIDO: "excluiu um comentário",
+  TAREFA_EDITADA: "editou a tarefa",
+  TESE_REGISTRADA: "escreveu na Tese do Caso",
 }
 
 /** Uma dúvida sem resposta é o que segura a tarefa mãe. */

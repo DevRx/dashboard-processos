@@ -40,8 +40,6 @@ export function QuadroTarefas() {
   const [tarefas, setTarefas] = useState<Tarefa[]>([])
   const [usuarios, setUsuarios] = useState<Usuario[]>([])
   const [carregando, setCarregando] = useState(true)
-  const [arrastando, setArrastando] = useState<string | null>(null)
-  const [colunaAlvo, setColunaAlvo] = useState<string | null>(null)
   const [aberta, setAberta] = useState<Tarefa | null>(null)
 
   // Busca: a de cima vale para o quadro inteiro; a lupa de cada time,
@@ -173,28 +171,6 @@ export function QuadroTarefas() {
     [recarregar]
   )
 
-  /**
-   * Soltar um cartão numa coluna é a mesma edição do menu de time —
-   * só que sem menu. A tarefa muda de lugar na hora e o servidor
-   * confirma depois; se recusar, o `patch` devolve o estado do banco.
-   */
-  const soltar = useCallback(
-    (e: React.DragEvent, setor: TimeTarefa | null) => {
-      e.preventDefault()
-      setColunaAlvo(null)
-      setArrastando(null)
-
-      const id = e.dataTransfer.getData("text/plain")
-      if (!id) return
-
-      setTarefas((atuais) =>
-        atuais.map((t) => (t.id === id ? { ...t, setor } : t))
-      )
-      patch(id, { setor })
-    },
-    [patch]
-  )
-
   // Concluída sai do quadro: quadro é o que falta fazer.
   const emAberto = useMemo(
     () => tarefas.filter((t) => t.status !== "CONCLUIDA" && t.status !== "CANCELADA"),
@@ -310,27 +286,11 @@ export function QuadroTarefas() {
           const cor = CORES_TIME[time]
           const lista = porTime.mapa[time]
 
-          const alvo = colunaAlvo === time
-
           return (
             <section
               key={time}
               aria-label={`Time ${TIME_LABEL[time]}`}
-              onDragOver={(e) => {
-                e.preventDefault()
-                e.dataTransfer.dropEffect = "move"
-                setColunaAlvo(time)
-              }}
-              onDragLeave={() =>
-                setColunaAlvo((c) => (c === time ? null : c))
-              }
-              onDrop={(e) => soltar(e, time)}
-              className={cn(
-                "flex flex-col overflow-visible rounded-2xl bg-card shadow-card transition-shadow",
-                // Enquanto se arrasta, o bloco sob o cursor levanta a
-                // mão: sem isso, soltar vira aposta.
-                alvo && "shadow-md ring-2 ring-foreground/30"
-              )}
+              className="flex flex-col overflow-visible rounded-2xl bg-card shadow-card"
             >
               <header
                 className={cn(
@@ -405,9 +365,6 @@ export function QuadroTarefas() {
                       key={t.id}
                       tarefa={t}
                       usuarios={usuarios}
-                      arrastando={arrastando === t.id}
-                      onArrastarInicio={() => setArrastando(t.id)}
-                      onArrastarFim={() => setArrastando(null)}
                       onTrocarTime={(s) => patch(t.id, { setor: s })}
                       onTrocarResponsavel={(r) => patch(t.id, { responsavelId: r })}
                       onConcluir={() => concluir(t.id)}
@@ -441,17 +398,11 @@ export function QuadroTarefas() {
                   )
                 })()}
 
-                {lista.length === 0 && !arrastando && !buscando ? (
+                {lista.length === 0 && !buscando ? (
                   <p className="py-2 text-center text-xs text-muted-foreground">
                     Nenhuma tarefa em aberto.
                   </p>
                 ) : null}
-
-                {lista.length === 0 && arrastando && (
-                  <p className="rounded-lg border border-dashed border-foreground/20 py-3 text-center text-xs text-muted-foreground">
-                    Solte aqui
-                  </p>
-                )}
 
                 <NovaTarefa time={time} usuarios={usuarios} onCriar={criar} />
               </div>
@@ -461,28 +412,12 @@ export function QuadroTarefas() {
       </div>
 
       {/* Tarefas sem time, ou ainda gravadas numa cor que deixou de ser
-          time (preto, verde). A faixa some sozinha quando a última for
-          arrastada para um dos quatro. */}
-      {(porTime.semTime.length > 0 || arrastando) && (
-        <section
-          onDragOver={(e) => {
-            e.preventDefault()
-            e.dataTransfer.dropEffect = "move"
-            setColunaAlvo("SEM_TIME")
-          }}
-          onDragLeave={() =>
-            setColunaAlvo((c) => (c === "SEM_TIME" ? null : c))
-          }
-          onDrop={(e) => soltar(e, null)}
-          className={cn(
-            "rounded-2xl bg-muted/40 p-3 shadow-card transition-shadow",
-            colunaAlvo === "SEM_TIME" && "shadow-md ring-2 ring-foreground/30"
-          )}
-        >
+          time (preto, verde). A faixa some sozinha quando a última ganha
+          um time pelo menu "Trocar time". */}
+      {porTime.semTime.length > 0 && (
+        <section className="rounded-2xl bg-muted/40 p-3 shadow-card">
           <h3 className="mb-2 text-xs font-bold tracking-wide text-muted-foreground uppercase">
-            {porTime.semTime.length > 0
-              ? `Fora dos quatro times — ${porTime.semTime.length} a classificar`
-              : "Sem time — solte aqui para tirar do time"}
+            {`Fora dos quatro times — ${porTime.semTime.length} a classificar`}
           </h3>
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {porTime.semTime.map((t) => (
@@ -490,9 +425,6 @@ export function QuadroTarefas() {
                 key={t.id}
                 tarefa={t}
                 usuarios={usuarios}
-                arrastando={arrastando === t.id}
-                onArrastarInicio={() => setArrastando(t.id)}
-                onArrastarFim={() => setArrastando(null)}
                 onTrocarTime={(s) => patch(t.id, { setor: s })}
                 onTrocarResponsavel={(r) => patch(t.id, { responsavelId: r })}
                 onConcluir={() => concluir(t.id)}

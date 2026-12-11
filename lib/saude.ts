@@ -57,6 +57,14 @@ function diasUteisDesde(data: Date, ate = new Date()) {
   return n
 }
 
+/**
+ * O segredo que libera a rotina do DJEN, sob qualquer um dos dois
+ * nomes que a rota aceita — ver app/api/cron/djen/route.ts.
+ */
+function segredoDoCron(): string | undefined {
+  return process.env.DJEN_CRON_SECRET?.trim() || process.env.CRON_SECRET?.trim()
+}
+
 export async function diagnosticar(): Promise<Diagnostico> {
   const achados: Achado[] = []
 
@@ -71,10 +79,20 @@ export async function diagnosticar(): Promise<Diagnostico> {
   for (const [nome, oQueDesliga] of [
     ["SENHA_INSS_KEY", "cofre usa SESSION_SECRET como chave"],
     ["ANTHROPIC_API_KEY", "leitura de laudo e triagem por IA desligadas"],
-    ["DJEN_CRON_SECRET", "rotina automática do DJEN não roda"],
+    ["DJEN_CRON_USER_EMAIL", "rotina do DJEN cai no primeiro admin — defina para fixar o dono da caixa"],
   ] as const) {
     achados.push({ nome, ok: true, detalhe: process.env[nome] ? "configurada" : `ausente — ${oQueDesliga}` })
   }
+
+  // O segredo do cron pode vir com qualquer um dos dois nomes: a
+  // Vercel monta o Bearer a partir de `CRON_SECRET`, e o cron da
+  // máquina do escritório manda o nosso `DJEN_CRON_SECRET`. Conferir
+  // só um dos dois acusaria falta onde não há.
+  achados.push({
+    nome: "segredo do cron (DJEN_CRON_SECRET ou CRON_SECRET)",
+    ok: true,
+    detalhe: segredoDoCron() ? "configurada" : "ausente — rotina automática do DJEN não roda",
+  })
 
   // O banco responde? Uma consulta barata, que não lê dado de cliente.
   let bancoOk = false
@@ -115,7 +133,7 @@ export async function diagnosticar(): Promise<Diagnostico> {
   // A rotina do DJEN passou hoje? Ela roda duas vezes por dia útil
   // (vercel.json). Um dia útil inteiro sem passar é rotina parada —
   // e automação silenciosa que parou é pior que não ter automação.
-  if (process.env.DJEN_CRON_SECRET) {
+  if (segredoDoCron()) {
     const { data: ultima } = await supabase
       .from("auditorias")
       .select("created_at")
@@ -130,7 +148,7 @@ export async function diagnosticar(): Promise<Diagnostico> {
       nome: "rotina do DJEN",
       ok,
       detalhe: !quando
-        ? "NUNCA RODOU — conferir DJEN_CRON_SECRET e os crons do vercel.json"
+        ? "NUNCA RODOU — conferir o segredo do cron, o DJEN_CRON_USER_EMAIL e os crons do vercel.json"
         : ok
           ? `passou em ${quando.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`
           : `PARADA — última passada em ${quando.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} (${pulados} dia(s) útil(eis) sem rodar)`,

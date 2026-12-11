@@ -32,6 +32,7 @@ import { formatarCPF, formatarData } from "@/lib/formatar"
 import {
   RESULTADO_ANALISE_LABEL,
   analiseDaTarefa,
+  dadosDoTexto,
   semAnalise,
   type AcaoHistorico,
   type Analise,
@@ -232,11 +233,16 @@ function Dado({ rotulo, children }: { rotulo: string; children: React.ReactNode 
 
 function TeseDoCasoBloco({
   tese,
+  cpf,
+  senhaInss,
   analise,
   relatos,
   carregando,
 }: {
   tese: TeseDoCaso | null
+  /** Da Tese ou, enquanto ela não tem, do texto da tarefa. */
+  cpf: string | null
+  senhaInss: string | null
   analise: Analise | null
   relatos: string
   carregando: boolean
@@ -275,13 +281,14 @@ function TeseDoCasoBloco({
                 falta
               )}
             </Dado>
-            <Dado rotulo="CPF">{tese?.cpf ? <Cpf cpf={tese.cpf} /> : falta}</Dado>
-            <Dado rotulo="Senha do INSS">{tese?.senhaInss ? <Senha senha={tese.senhaInss} /> : falta}</Dado>
+            <Dado rotulo="CPF">{cpf ? <Cpf cpf={cpf} /> : falta}</Dado>
+            <Dado rotulo="Senha do INSS">{senhaInss ? <Senha senha={senhaInss} /> : falta}</Dado>
           </dl>
 
           {vazia ? (
             <p className="mt-2 text-xs text-muted-foreground">
               O Claude ainda não escreveu a tese deste caso. Ele preenche quando analisa os documentos no Drive.
+              {cpf || senhaInss ? " CPF e senha vieram do texto da tarefa." : null}
             </p>
           ) : null}
 
@@ -710,7 +717,10 @@ function ConteudoPainel({
   }, [carregar])
 
   const analise = analiseDaTarefa(descricao)
-  const relatos = semAnalise(descricao).trim()
+  const tese = dados?.tese ?? null
+  // CPF e senha escritos no texto sobem para a Tese e saem dos relatos;
+  // o que o Claude gravou na Tese vale primeiro.
+  const doTexto = dadosDoTexto(semAnalise(descricao), tese)
   const base = `/api/tarefas/${tarefaId}`
 
   async function depois(fn: () => Promise<unknown>) {
@@ -730,7 +740,14 @@ function ConteudoPainel({
         </DialogDescription>
       ) : null}
 
-      <TeseDoCasoBloco tese={dados?.tese ?? null} analise={analise} relatos={relatos} carregando={carregando} />
+      <TeseDoCasoBloco
+        tese={tese}
+        cpf={tese?.cpf ?? doTexto.cpf}
+        senhaInss={tese?.senhaInss ?? doTexto.senhaInss}
+        analise={analise}
+        relatos={doTexto.relatos}
+        carregando={carregando}
+      />
 
       <div role="tablist" aria-label="Partes da tarefa" className="flex border-b border-border">
         <Aba ativa={aba === "caso"} onClick={() => setAba("caso")} controla={idCaso} contagem={dados?.comentarios.length}>
